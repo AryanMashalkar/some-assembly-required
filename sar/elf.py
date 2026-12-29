@@ -1,5 +1,7 @@
 """The elf's brain (optional): Gemini through a Sprites connector, so no key is on this machine."""
-import json, os, re, urllib.request
+import json, os, queue, re, threading, time, urllib.request
+
+HEAD_START = 8  # seconds the better model gets before a quicker answer is taken
 
 def ask(prompt):
     base = os.environ.get("GEMINI_BASE", "").rstrip("/")
@@ -7,16 +9,41 @@ def ask(prompt):
         return None
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
     models = [os.environ["SAR_MODEL"]] if os.environ.get("SAR_MODEL") else _pick(base)
-    for i, model in enumerate(models):
-        req = urllib.request.Request(f"{base}/v1beta/models/{model}:generateContent", body,
-                                     {"Content-Type": "application/json"})
+    return _race([lambda m=m: _generate(base, m, body) for m in models])
+
+def _generate(base, model, body):
+    req = urllib.request.Request(f"{base}/v1beta/models/{model}:generateContent", body,
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)["candidates"][0]["content"]["parts"][0]["text"]
+
+def _race(calls):
+    """Ask everyone at once. The first call is preferred for HEAD_START seconds, then any answer will do."""
+    box, end = queue.Queue(), time.monotonic() + HEAD_START
+    def go(i, call):
         try:
-            with urllib.request.urlopen(req, timeout=60 if len(models) == 1 else 25) as r:
-                return json.load(r)["candidates"][0]["content"]["parts"][0]["text"]
-        except (OSError, KeyError, IndexError, ValueError) as e:
-            if i == len(models) - 1:
-                raise
-            print(model, "did not answer, trying", models[i + 1], repr(e))
+            box.put((i, call(), None))
+        except Exception as e:
+            box.put((i, None, e))
+    for i, call in enumerate(calls):
+        threading.Thread(target=go, args=(i, call), daemon=True).start()
+    spare, error = None, None
+    for left in range(len(calls), 0, -1):
+        try:
+            i, text, e = box.get(timeout=max(0, end - time.monotonic()) if spare else None)
+        except queue.Empty:
+            return spare
+        if e:
+            error = e
+        elif i == 0 or left == 1:
+            return text
+        else:
+            spare = spare or text
+            if time.monotonic() >= end:
+                return spare
+    if spare:
+        return spare
+    raise error
 
 def _pick(base):
     """The newest stable Flash, then the newest Flash-Lite for when the first is overloaded."""

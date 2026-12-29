@@ -1,4 +1,4 @@
-import io, json, os, pathlib, sys, unittest, urllib.error
+import io, json, os, pathlib, sys, time, unittest, urllib.error
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -25,7 +25,6 @@ class Fallback(unittest.TestCase):
 
     def test_newest_flash_first(self):
         self.assertEqual(self.ask(()), "gemini-3.10-flash")
-        self.assertEqual(len(self.used), 1)
 
     def test_lite_when_flash_is_busy(self):
         self.assertEqual(self.ask(("gemini-3.10-flash",)), "gemini-3.5-flash-lite")
@@ -38,6 +37,30 @@ class Fallback(unittest.TestCase):
         with self.assertRaises(OSError):
             self.ask(("mine",), SAR_MODEL="mine")
         self.assertEqual(self.used, ["mine"])
+
+class Race(unittest.TestCase):
+    def race(self, *calls, head=0.3):
+        with mock.patch.object(elf, "HEAD_START", head):
+            t = time.monotonic()
+            return elf._race(calls), time.monotonic() - t
+
+    def slow(self, text, s):
+        return lambda: (time.sleep(s), text)[1]
+
+    def test_better_model_wins_inside_its_head_start(self):
+        self.assertEqual(self.race(self.slow("good", 0.1), lambda: "quick")[0], "good")
+
+    def test_quick_answer_is_taken_after_the_head_start(self):
+        text, took = self.race(self.slow("good", 3), lambda: "quick")
+        self.assertEqual(text, "quick")
+        self.assertLess(took, 1.5)
+
+    def test_failure_of_the_better_model_does_not_wait(self):
+        def fail():
+            raise OSError("busy")
+        text, took = self.race(fail, lambda: "quick", head=5)
+        self.assertEqual(text, "quick")
+        self.assertLess(took, 2)
 
 if __name__ == "__main__":
     unittest.main()

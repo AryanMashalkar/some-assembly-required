@@ -118,5 +118,63 @@ class Apt(unittest.TestCase):
                           ("dpkg -i a.deb", "sudo dpkg -i a.deb")):
             self.assertEqual(core._prepare(s, cmd)[0], want)
 
+class PopularShapes(unittest.TestCase):
+    """Shapes seen in well-known READMEs that once got a false "broken"."""
+    def codes(self, doc, tool=("toy",)):
+        return [s.code for s in readme.steps(doc, tool=tool)]
+
+    def why(self, heading, code, out, installed=False):
+        step = readme.Step(1, heading, code)
+        return core._untestable(step, code, out, {"toy"}, installed)
+
+    def test_other_package_managers_and_shells_are_left_out(self):
+        doc = "# T\n## Install\n" + "".join(f"```sh\n{c}\n```\n\n" for c in (
+            "sudo port install toy", "guix install toy", "sudo pkg install toy", "source <(toy --zsh)", "toy --fish | source",
+            'eval "$(toy --bash)"', "cargo install toy"))
+        self.assertEqual(self.codes(doc), ['eval "$(toy --bash)"', "cargo install toy"])
+
+    def test_bash_wins_over_zsh_labels(self):
+        doc = "# T\n## Setup\nzsh:\n```sh\necho z\n```\n\nbash:\n```sh\necho b\n```\n"
+        self.assertEqual(self.codes(doc), ["echo b"])
+
+    def test_braces_are_a_blank_but_shell_braces_are_not(self):
+        self.assertTrue(readme._needs_human("toy {source_file_or_directory}"))
+        for code in ("mkdir -p a/{b,c}", "echo ${HOME}", "awk '{print one}' f", "curl -d '{\"a b\": 1}' x"):
+            self.assertFalse(readme._needs_human(code), code)
+
+    def test_no_verdict_on_what_we_cannot_try(self):
+        self.assertTrue(self.why("Installation", 'uv add "toy[all]"', "error: ... self-dependencies are not permitted without"))
+        self.assertTrue(self.why("Example: x", "docker run toy < in.json", "bash: in.json: No such file or directory"))
+
+    def test_real_mistakes_are_still_broken(self):
+        self.assertFalse(self.why("Install", "pip install -r requirement.txt", "Could not open requirements file"))
+        self.assertFalse(self.why("Install", "psql < schema.sql", "bash: schema.sql: No such file or directory"))
+        self.assertFalse(self.why("Usage", "npm run biuld", "npm error Missing script: biuld", True))
+        self.assertFalse(self.why("Examples", "npm start", "bash: npm: command not found"))
+
+    def test_a_missing_package_manager_is_skipped_only_if_there_is_another_way(self):
+        one = "```sh\nsudo pkgman install toy\n```\n"
+        doc = "# T\n## Install\n" + one + "\nText\n\n```sh\necho installed\n```\n"
+        r = attempt(doc)
+        self.assertEqual((r["status"], [x["state"] for x in r["results"]]), ("assembled", ["skipped", "ok"]))
+        self.assertEqual(attempt("# T\n## Install\n" + one)["status"], "broken")
+
+    def test_second_command_of_the_project(self):
+        class Fake:
+            def run(self, code):
+                self.code = code
+                return 0, ""
+        fake = Fake()
+        self.assertTrue(core._is_own_command(fake, "toys"))
+        self.assertIn("toys", fake.code)
+
+    def test_needs_a_terminal(self):
+        self.assertTrue(core._not_the_readmes_fault("ls | toy", "failed to open /dev/tty\n"))
+
+    def test_install_written_in_a_sentence(self):
+        doc = "It can be installed by running `pip install toy`. Or `pip install other`."
+        self.assertEqual(readme.inline_install(doc, {"toy"}), "pip install toy")
+        self.assertIsNone(readme.inline_install("`pip install toy; rm x` `pip install other`", {"toy"}))
+
 if __name__ == "__main__":
     unittest.main()

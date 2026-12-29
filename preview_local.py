@@ -146,6 +146,12 @@ class H(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         if path == "/":
             return self.reply(200, (HERE / "page.html").read_bytes(), "text/html; charset=utf-8")
+        if path == "/rounds":
+            import time
+            now = time.time()
+            return self.reply(200, {"repos": [
+                {"repo": "https://github.com/demo/fixed", "checks": [{"at": now - 9000, "id": "x1", "status": "broken", "fix": "proven"}, {"at": now - 95400, "id": "x0", "status": "assembled", "fix": None}]},
+                {"repo": "https://github.com/demo/assembled", "checks": [{"at": now - 9000, "id": "x2", "status": "assembled", "fix": None}]}]})
         if path.startswith("/jobs/") and path.endswith("/voice"):
             job = view(path[6:-6])
             if not job or not job.get("voice"):

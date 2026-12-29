@@ -11,12 +11,18 @@ source . set env sh bash gh fly flyctl sprite ruby gem bundle rails java mvn gra
 kubectl""".split())
 OTHER_OS = re.compile(r"\b(mac ?os|os ?x|mac|windows|powershell|homebrew|winget|chocolatey)\b", re.I)
 LINUX = re.compile(r"\b(linux|ubuntu|debian|unix|wsl)\b", re.I)
-OTHER_OS_COMMAND = re.compile(r"^\s*(\$ )?(sudo )?(brew|winget|choco|scoop|iwr|irm|Set-ExecutionPolicy)\s|^\s*(\$env:|PS[ >])", re.M)
+OTHER_OS_COMMAND = re.compile(r"^\s*(\$ )?(sudo )?(brew|port|winget|choco|scoop|iwr|irm|Set-ExecutionPolicy)\s|^\s*(\$env:|PS[ >])", re.M)
 # Our runners are Ubuntu.
 OTHER_DISTRO = re.compile(r"\b(fedora|alpine|arch|manjaro|nixos|nix|void|gentoo|open ?suse|centos|rhel|red ?hat|freebsd|openbsd|"
                           r"netbsd|termux|exherbo|funtoo)\b", re.I)
 UBUNTU = re.compile(r"\b(ubuntu|debian|apt)\b", re.I)
-OTHER_DISTRO_COMMAND = re.compile(r"^\s*(\$ )?(sudo )?(dnf|yum|pacman|yay|paru|apk|zypper|emerge|xbps-install|nix-env|cave) ", re.M)
+OTHER_DISTRO_COMMAND = re.compile(r"^\s*(\$ )?(sudo )?(dnf|yum|pacman|yay|paru|apk|zypper|emerge|xbps-install|nix-env|nix|guix|eopkg|pkg|"
+                                  r"pkgin|pkg_add|cave) ", re.M)
+# We type into bash. The same step for another shell is not for us.
+OTHER_SHELL_COMMAND = re.compile(r"--(zsh|fish|nushell|powershell)\b|\.zshrc\b|config\.fish\b|\|\s*source\s*$", re.M)
+OTHER_SHELL = re.compile(r"(for |in |with )?(zsh|fish|nushell|elvish|xonsh|tcsh)( shell)?", re.I)
+# An install command written inside a sentence, such as `pip install black`.
+INLINE_INSTALL = re.compile(r"(?<!`)`((?:pip3?|pipx|uv tool|npm|cargo|gem) install (?:-{1,2}[\w-]+ )*([@\w./-]+)(?:\[[\w,-]+\])?)`(?!`)")
 INSTALL = re.compile(r"\binstall(ation|ing)?\b", re.I)
 # "python hello.py": the file may be one the README shows and expects the reader to save.
 RUNS_FILE = re.compile(r"^[ \t]*(?:python3?|node|ruby|php|perl|deno run|bun run|bun|go run|tsx|ts-node|Rscript)[ \t]+"
@@ -39,6 +45,7 @@ PLACEHOLDERS = (
     re.compile(r"<(?!(?:div|span|br|hr|html|head|body|h[1-6]|ul|ol|li|table|tr|td|th|script|style|svg|pre|em|strong)>)"
                r"[A-Za-z](?:[\w .\-/]*[\w.\-/])?>", re.I),
     re.compile(r"\byour[_-][\w-]+|\bsk-\.\.\.|xxxx|/path/to\b", re.I),
+    re.compile(r"(?<![\w$'\"{])\{[a-z]+(?:[_ -][a-z]+)+\}"),
     re.compile(r"(?<![\w${])(YOUR_?)?USER_?NAME\b(?!=)"),
     re.compile(r"^(?!\s*(echo|printf)\b).*(?<![^\s=\"'])\.\.\.(?![^\s\"'])"),
 )
@@ -181,6 +188,10 @@ def _shown_file(code, shown, heads):
     texts = named or [t for _, t in texts]
     return (m.group(1), texts[0]) if len(texts) == 1 else ()
 
+def inline_install(readme, tool):
+    """The command a sentence of the README gives for installing this very tool, or None."""
+    return next((m.group(1) for m in INLINE_INSTALL.finditer(readme) if m.group(2).lower() in tool), None)
+
 def uses(code, tool):
     """Does a line of this step start with the project's own command?"""
     return any(re.match(r"\s*" + re.escape(t) + r"(?![\w./-])", line) for line in code.split("\n") for t in tool)
@@ -202,6 +213,8 @@ def steps(readme, limit=15, tool=()):
         pairs, transcript = _commands(lang, body)
         code = "\n".join(t for _, t in pairs)
         if not code or OTHER_OS_COMMAND.search(code) or OTHER_DISTRO_COMMAND.search(code):
+            continue
+        if OTHER_SHELL_COMMAND.search(code) or any(OTHER_SHELL.fullmatch(_plain(c)) for c in (*context, label)):
             continue
         heading = heads[max(heads)] if heads else ""
         out.append(Step(len(out) + 1, heading, code, _needs_human(code), tuple(i for i, _ in pairs), indent, transcript,

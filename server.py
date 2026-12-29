@@ -15,6 +15,9 @@ HOURLY_CAP = int(os.environ.get("SAR_HOURLY_CAP") or max(2 * PER_IP_HOUR, DAILY_
 pool = ThreadPoolExecutor(2)
 lock = threading.Lock()
 slow = threading.Lock()  # one PR or voice clip at a time
+WATCH = [core.check_url("https://github.com/" + r.strip()) for r in os.environ.get("SAR_WATCH", "").split(",") if r.strip()]
+ROUNDS = DATA / "rounds.state"      # the last checks of each watched project
+ROUNDS_KEY = DATA / "rounds.key"    # only someone on this machine can read it, so only the schedule can start a round
 seen = []  # (time, ip)
 
 def save(job):
@@ -40,6 +43,37 @@ def work(job):
         print("job failed", job["id"], repr(e))
         job["state"] = "elf-tripped"
     save(job)
+    if job.get("rounds"):
+        note_round(job)
+
+def rounds():
+    return json.loads(ROUNDS.read_text()) if ROUNDS.exists() else {}
+
+def note_round(job):
+    """Remember how a scheduled check ended. The page shows the last one and what it was before."""
+    report = job.get("report") or {}
+    fix = report.get("fix") or {}
+    entry = {"at": job["at"], "id": job["id"], "status": report["first"]["status"] if report else job["state"],
+             "fix": "proven" if fix.get("verified") else "suggested" if fix else None}
+    with lock:
+        all_ = rounds()
+        all_[job["repo"]] = ([entry] + all_.get(job["repo"], []))[:14]
+        tmp = ROUNDS.with_suffix(".part")
+        tmp.write_text(json.dumps(all_))
+        tmp.replace(ROUNDS)
+
+def start_rounds():
+    """Check every watched project that has had no finished check in the last 20 hours."""
+    now, started = time.time(), []
+    done = rounds()
+    for repo in WATCH:
+        last = next((e["at"] for e in done.get(repo, []) if e["status"] != "elf-tripped"), 0)
+        if now - last > 72000:
+            job = {"id": secrets.token_hex(8), "repo": repo, "state": "queued", "live": [], "at": now, "rounds": True}
+            save(job)
+            pool.submit(work, job)
+            started.append(job["id"])
+    return started
 
 def submit(url, ip):
     repo = core.check_url(url)
@@ -61,7 +95,7 @@ def recover():
     for p in sorted(DATA.glob("*.json"), key=lambda p: p.stat().st_mtime):
         try:
             job = json.loads(p.read_text())
-            if now - job["at"] < 86400:
+            if now - job["at"] < 86400 and not job.get("rounds"):
                 seen.append((job["at"], ""))
             if job["state"] not in ("queued", "assembling"):
                 continue
@@ -97,6 +131,9 @@ class H(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         if path == "/":
             return self.reply(200, (HERE / "page.html").read_bytes(), "text/html; charset=utf-8")
+        if path == "/rounds":
+            done = rounds()
+            return self.reply(200, {"repos": [{"repo": r, "checks": done.get(r, [])} for r in WATCH]})
         if path.startswith("/jobs/") and path.endswith("/voice"):
             return self.voice(path[6:-6])
         if path.startswith("/jobs/"):
@@ -116,6 +153,10 @@ class H(BaseHTTPRequestHandler):
                 # No header means no per-visitor limit: the socket address is the proxy, shared by everyone.
                 ip = self.headers.get("Fly-Client-IP", "")[:64]
                 return self.reply(202, {"id": submit(str(body.get("repo", "")), ip)})
+            if self.path == "/rounds":
+                if not hmac.compare_digest(str(body.get("key", "")).encode(), ROUNDS_KEY.read_text().encode()):
+                    return self.reply(403, {"error": "The elf does its rounds on its own schedule."})
+                return self.reply(202, {"ids": start_rounds()})
             if self.path == "/pr":
                 return self.pr(body)
             self.reply(404, {"error": "not found"})
@@ -164,7 +205,13 @@ class H(BaseHTTPRequestHandler):
                 save(job)
         self.reply(200, {"url": job["pr"]})
 
+def make_key():
+    fd = os.open(ROUNDS_KEY, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(secrets.token_hex(24))
+
 if __name__ == "__main__":
+    make_key()
     try:
         runners.sweep()  # before any job starts: every sar-run- Sprite is a leftover
     except Exception as e:

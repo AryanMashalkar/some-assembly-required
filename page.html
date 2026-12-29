@@ -108,6 +108,12 @@ summary::before{content:"";width:12px;height:12px;background:currentColor;clip-p
 .dots button{width:44px;min-width:0;height:44px;min-height:0;padding:0;background:none;box-shadow:none}
 .dots button::before{inset:12px;border:3px solid var(--cream);border-radius:50%;opacity:1}.dots [aria-current=true]::before{background:var(--mustard);inset:9px}
 
+/* morning rounds */
+#rounds{position:relative;z-index:1;padding:8px 16px 56px}#rounds .wool{max-width:960px;margin:auto;color:var(--ink)}#rounds p{margin-top:8px;max-width:60ch}
+#rounds ul{margin-top:18px;display:grid;gap:14px;list-style:none;padding:0}#rounds li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;border-top:3px dashed #14251f55;padding-top:14px}
+#rounds li b{overflow-wrap:anywhere}#rounds li a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){#rounds li{grid-template-columns:auto 1fr}#rounds li>a{grid-column:2}}
+
 /* care label */
 footer{position:relative;z-index:1;background:var(--mustard) var(--w-mustard);padding:0 16px 72px}
 footer .edge{margin:0 -16px 54px}
@@ -153,6 +159,8 @@ footer .edge{margin:0 -16px 54px}
   <p id="bubble" aria-hidden="true">This sweater itches. Give me a box to open.</p>
   <div class="side"><button id="poke" class="soft">Poke the elf</button><button id="still" class="soft" aria-pressed="false">Stop the blinking</button></div></div>
 </section>
+<section id="rounds" aria-labelledby="roundsh" hidden><div class="wool"><h2 id="roundsh">My morning rounds</h2>
+ <p>I live here. Every morning I put the sweater on and check my owner's projects again, whether anyone asked or not.</p><ul></ul></div></section>
 <section id="how" aria-roledescription="carousel" aria-labelledby="howh">
  <div class="edge"></div>
  <div class="inner"><h2 class="big" id="howh">How it works</h2></div>
@@ -251,6 +259,14 @@ $("#f").onsubmit=async e=>{e.preventDefault();const mine=++run,go=$("#go");go.di
  catch(e){if(mine===run)fail("The elf did not answer. Try again.")}
  finally{if(mine===run){go.disabled=false;go.textContent="Assemble it"}}};
 if(location.hash)poll(location.hash.slice(1),run);
+// The daily checks. A quiet extra: without it the page is complete.
+const ROUND={assembled:"It still assembles.",broken:"The README broke.","still-running":"One step never finished.","needs-you":"One step needs a person.","cant-judge":"One step I can't judge.","no-steps":"No steps to follow.","no-readme":"No README.","no-clone":"I could not open it.","elf-tripped":"I tripped. I will try again."};
+fetch("/rounds").then(r=>r.ok?r.json():{repos:[]}).then(a=>{const ul=$("#rounds ul");for(const p of a.repos){const c=p.checks[0];if(!c||!onGitHub(p.repo))continue;
+ const good=c.status==="assembled",li=el("li","",ul,kind(good?"ok":WORD[c.status]?c.status:"skipped")),i=el("span","",li,"patch"),t=el("div","",li);el("i","",i);el("b",p.repo.slice(19),t);
+ const was=p.checks[1]&&p.checks[1].status!==c.status&&c.status!=="elf-tripped"?" That is new since the check before.":"";
+ el("div",(ROUND[c.status]||c.status)+(c.fix==="proven"?" I have a fix, proven on a second computer.":c.fix?" I have a suggestion.":"")+was,t);
+ el("small","Checked "+new Date(c.at*1000).toLocaleString([],{dateStyle:"medium",timeStyle:"short"}),t);
+ const l=el("a","See what happened",li);l.href="#"+c.id;l.onclick=()=>$("#stage").scrollIntoView();$("#rounds").hidden=false}}).catch(()=>{});
 </script>
 <script id="wool">
 // Everything knitted, flat or 3D, comes from here: a grid of colours, drawn one V at a time.

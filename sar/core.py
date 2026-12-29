@@ -12,7 +12,7 @@ def check_url(url):
 
 def _not_the_readmes_fault(cmd, out):
     """No Docker here, or a program asked a question nobody can answer."""
-    if "EOFError: EOF when reading a line" in out:
+    if "EOFError: EOF when reading a line" in out or re.search(r"/dev/tty\b|not a (tty|terminal)\b|not a TTY", out):
         return True
     return bool(R.DOCKER.search(cmd) and re.search(
         r"(docker|docker-compose|podman): (command )?not found|Cannot connect to the Docker daemon|docker daemon socket", out))
@@ -25,13 +25,39 @@ def own_names(source):
     name = re.sub(r"\.git$", "", source.rstrip("/")).rsplit("/", 1)[-1].lower()
     return {n for n in (name, name.replace("-", "_"), re.sub(r"[-_.](cli|py|js|rs)$", "", name)) if n}
 
+LOST = re.compile(r"(?:^|[\s:'])([\w.+-]+)'?: command not found", re.M)
+DECLARED = "pyproject.toml setup.cfg setup.py package.json Cargo.toml"
+
+def _is_own_command(runner, name):
+    """Does the project itself declare a command of this name? httpie also installs one called https."""
+    return runner.run(f"cd \"$HOME/project\" && grep -sqE '^[[:space:]\"]*{re.escape(name)}[\" ]*[=:]|"
+                      f"name = \"{re.escape(name)}\"' {DECLARED}")[0] == 0
+
+def _other_way(step, cmd, out, more):
+    """An install command for a package manager this computer lacks, when the README offers other ways."""
+    lost = LOST.search(out)
+    if step.installs and more and lost and lost.group(1) not in R.COMMANDS and re.fullmatch(
+            rf"\s*(sudo )?{re.escape(lost.group(1))} (install|add|get|-\w+) [^\n]*", cmd):
+        return f"Skipped: there is no {lost.group(1)} on this computer, and the README has other ways to install."
+    return ""
+
+def _missing(tool, out):
+    """The name of the project's own command or module, if that is what was not found."""
+    names = "|".join(re.escape(t) for t in tool)
+    m = re.search(rf"(?:^|[\s:])({names}): (?:command )?not found|No module named '({names})'", out, re.I)
+    return m and (m.group(1) or m.group(2))
+
 def _untestable(step, cmd, out, tool, installed):
     """Why a failure of the project's own command says nothing about the README. Empty if it does."""
-    names = "|".join(re.escape(t) for t in tool)
-    missing = re.search(rf"(?:^|[\s:])({names}): (?:command )?not found|No module named '({names})'", out, re.I)
-    if missing:
-        name = missing.group(1) or missing.group(2)
+    name = _missing(tool, out)
+    if name:
         return "" if installed else f"This step needs {name} itself, and I found no install step I could run first. Not tested."
+    if re.search(r"self-dependencies are not permitted|Refusing to install package with name", out):
+        return "This adds the project to a project of your own, and I am standing inside the project itself. Not tested."
+    example = EXAMPLES.search(step.heading)
+    for f in re.findall(r"(?<!<)<[ \t]*([\w./-]+)", cmd):
+        if (example or R.DOCKER.search(cmd)) and f"{f}: No such file or directory" in out:
+            return f"This step reads {f}, a file of your own. Not tested."
     if R.uses(cmd, tool) and not step.installs:
         return "This looks like an example of using the tool, with files or commands of your own. Not tested."
     return ""
@@ -58,6 +84,7 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
             return {"status": "no-clone", "output": out, "results": [], "readme": ""}
         # Prefer README.md over README-zh.md and friends. First line of output is the file's name.
         code, text = runner.run('cd "$HOME/project"\nf=$(ls | grep -ixm1 "readme\\.md" || ls | grep -im1 "^readme")\n'
+                                'for d in .github docs; do [ -n "$f" ] || f=$(ls -d $d/* 2>/dev/null | grep -im1 "/readme\\.md$"); done\n'
                                 'printf "%s\\n" "$f"\nhead -c 40000 "$f"', keep=41000)
         path, _, text = text.partition("\n")
         if code or not text.strip():
@@ -81,6 +108,21 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
                 # A suggested fix must not lose a failure inside a pipe.
                 full, note = _prepare(s, cmd)
                 rc, out = runner.run("set -o pipefail\n" + full if s.n in (overrides or {}) else full)
+                hint = R.inline_install(text, tool) if rc and not installed and _missing(tool, out) else None
+                if hint and runner.run(hint)[0] == 0:  # the README says it in a sentence, not in a block
+                    installed = True
+                    note += f"(The README says {hint}, so I ran that first.)\n"
+                    rc, out = runner.run(full)
+                lost = LOST.search(out) if rc and not installed else None
+                if lost and lost.group(1) not in R.COMMANDS | tool and _is_own_command(runner, lost.group(1)):
+                    tool.add(lost.group(1))
+                other = _other_way(s, cmd, out, installed or any(
+                    x.installs and not x.skip for x in steps[steps.index(s) + 1:])) if rc and s.n not in (overrides or {}) else ""
+                if other:
+                    r.update(state="skipped", output=other)
+                    results.append(r)
+                    on_step(r)
+                    continue
                 # Exit 124 is our timeout. The process is gone, so later steps cannot be judged.
                 state = "ok" if rc == 0 else "still-running" if rc == 124 else "broken"
                 if state == "broken" and _not_the_readmes_fault(cmd, out):
