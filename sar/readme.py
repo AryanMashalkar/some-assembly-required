@@ -196,6 +196,11 @@ def uses(code, tool):
     """Does a line of this step start with the project's own command?"""
     return any(re.match(r"\s*" + re.escape(t) + r"(?![\w./-])", line) for line in code.split("\n") for t in tool)
 
+def borrows(code, tool):
+    """Does a line run the project's own tool without installing it, as in "uvx ruff check"?"""
+    return any(re.search(r"(?m)^\s*(?:uvx|npx|bunx|pipx run|pnpm dlx|uv tool run)\s+(?:-\S+\s+)*" + re.escape(t) + r"(?:@[\w.^~-]+)?(?=\s+\w)", code)
+               for t in tool)
+
 def steps(readme, limit=15, tool=()):
     """In README order, except that installation goes before the first use of the project's own command."""
     out, found, shown = [], [], []

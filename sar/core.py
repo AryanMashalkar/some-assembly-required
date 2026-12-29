@@ -35,6 +35,9 @@ def _is_own_command(runner, name):
 
 def _other_way(step, cmd, out, more):
     """An install command for a package manager this computer lacks, when the README offers other ways."""
+    plugin = re.fullmatch(r"\s*cargo (\w+) \S+\s*", cmd)
+    if step.installs and more and plugin and f"no such command: `{plugin.group(1)}`" in out:
+        return f"Skipped: cargo {plugin.group(1)} is not on this computer, and the README has other ways to install."
     lost = LOST.search(out)
     if step.installs and more and lost and lost.group(1) not in R.COMMANDS and re.fullmatch(
             rf"\s*(sudo )?{re.escape(lost.group(1))} (install|add|get|-\w+) [^\n]*", cmd):
@@ -58,7 +61,7 @@ def _untestable(step, cmd, out, tool, installed):
     for f in re.findall(r"(?<!<)<[ \t]*([\w./-]+)", cmd):
         if (example or R.DOCKER.search(cmd)) and f"{f}: No such file or directory" in out:
             return f"This step reads {f}, a file of your own. Not tested."
-    if R.uses(cmd, tool) and not step.installs:
+    if R.uses(cmd, tool) and not step.installs or R.borrows(cmd, tool):
         return "This looks like an example of using the tool, with files or commands of your own. Not tested."
     return ""
 
@@ -83,8 +86,8 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
         if code:
             return {"status": "no-clone", "output": out, "results": [], "readme": ""}
         # Prefer README.md over README-zh.md and friends. First line of output is the file's name.
-        code, text = runner.run('cd "$HOME/project"\nf=$(ls | grep -ixm1 "readme\\.md" || ls | grep -im1 "^readme")\n'
-                                'for d in .github docs; do [ -n "$f" ] || f=$(ls -d $d/* 2>/dev/null | grep -im1 "/readme\\.md$"); done\n'
+        code, text = runner.run('cd "$HOME/project"\nf=$(ls | grep -ixm1 "readme\\.md" || ls | grep -im1 "^readme" || :)\n'
+                                'for d in .github docs; do [ -n "$f" ] || f=$(ls -d $d/* 2>/dev/null | grep -im1 "/readme\\.md$" || :); done\n'
                                 'printf "%s\\n" "$f"\nhead -c 40000 "$f"', keep=41000)
         path, _, text = text.partition("\n")
         if code or not text.strip():

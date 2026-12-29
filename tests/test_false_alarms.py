@@ -159,6 +159,12 @@ class PopularShapes(unittest.TestCase):
         self.assertEqual((r["status"], [x["state"] for x in r["results"]]), ("assembled", ["skipped", "ok"]))
         self.assertEqual(attempt("# T\n## Install\n" + one)["status"], "broken")
 
+    def test_a_missing_cargo_plugin_is_another_way(self):
+        s, out = readme.Step(1, "Installation", "", installs=True), "error: no such command: `binstall`"
+        self.assertTrue(core._other_way(s, "cargo binstall toy", out, True))
+        self.assertFalse(core._other_way(s, "cargo binstall toy", out, False))
+        self.assertFalse(core._other_way(s, "cargo instal toy", "error: no such command: `instal`", False))
+
     def test_second_command_of_the_project(self):
         class Fake:
             def run(self, code):
@@ -167,6 +173,20 @@ class PopularShapes(unittest.TestCase):
         fake = Fake()
         self.assertTrue(core._is_own_command(fake, "toys"))
         self.assertIn("toys", fake.code)
+
+    def test_running_the_tool_without_installing_it(self):
+        self.assertTrue(self.why("Installation", "uvx toy@1.2.3 check  # all files", "Found 2082 errors."))
+        self.assertFalse(readme.borrows("npx create-toy app\nnpx toy", {"toy"}))
+
+    def test_readme_in_docs(self):
+        import pathlib, subprocess, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / "docs").mkdir()
+            (pathlib.Path(d) / "docs" / "README.md").write_text("# T\n## Install\n```sh\necho hi\n```\n")
+            for a in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+                subprocess.run(["git", *a], cwd=d, check=True)
+            r = core.attempt(d, runners.LocalRunner)
+        self.assertEqual((r["status"], r["readme_path"]), ("assembled", "docs/README.md"))
 
     def test_needs_a_terminal(self):
         self.assertTrue(core._not_the_readmes_fault("ls | toy", "failed to open /dev/tty\n"))
