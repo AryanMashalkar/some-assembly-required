@@ -146,7 +146,25 @@ class PopularShapes(unittest.TestCase):
         self.assertTrue(self.why("Installation", 'uv add "toy[all]"', "error: ... self-dependencies are not permitted without"))
         self.assertTrue(self.why("Example: x", "docker run toy < in.json", "bash: in.json: No such file or directory"))
 
+    def test_no_verdict_on_shapes_from_the_second_round(self):
+        for code, out in (("npm run build", "FATAL ERROR: Reached heap limit - JavaScript heap out of memory"),
+                          ("cargo build --target x86_64-unknown-linux-musl", "configure failed, got: exit status: 77"),
+                          ("sudo dpkg -i toy_9.deb", "dpkg: error: cannot access archive 'toy_9.deb': No such file or directory"),
+                          ("gpg --verify SUMS.sig SUMS", "gpg: can't open 'SUMS.sig': No such file or directory")):
+            self.assertTrue(self.why("Building", code, out, True), code)
+        shown = "error: unknown option '--fits'"
+        step = readme.Step(1, "Start", "node split.js --fits a")
+        self.assertTrue(core._untestable(step, step.code, shown + "\n", {"toy"}, True, "```\n" + shown + "\n```"))
+        self.assertFalse(core._untestable(step, step.code, shown + "\n", {"toy"}, True, "nothing alike"))
+        self.assertTrue(core._not_the_readmes_fault("npm init x", "Warning: Detected unsettled top-level await at file:///x"))
+
+    def test_angle_bracket_prompt(self):
+        self.assertEqual(self.codes("# T\n## Search\n```bash\n> toy netfl\nSoftware/x.py\n```\n"), ["toy netfl"])
+
     def test_real_mistakes_are_still_broken(self):
+        self.assertFalse(self.why("Install", "wget x.io/toy_8.deb\nsudo dpkg -i toy_9.deb",
+                                  "dpkg: error: cannot access archive 'toy_9.deb': No such file or directory"))
+        self.assertFalse(self.why("Build", "cargo build", "configure failed, got: exit status: 77", True))
         self.assertFalse(self.why("Install", "pip install -r requirement.txt", "Could not open requirements file"))
         self.assertFalse(self.why("Install", "psql < schema.sql", "bash: schema.sql: No such file or directory"))
         self.assertFalse(self.why("Usage", "npm run biuld", "npm error Missing script: biuld", True))
@@ -187,6 +205,9 @@ class PopularShapes(unittest.TestCase):
                 subprocess.run(["git", *a], cwd=d, check=True)
             r = core.attempt(d, runners.LocalRunner)
         self.assertEqual((r["status"], r["readme_path"]), ("assembled", "docs/README.md"))
+
+    def test_a_version_printed_in_a_block_is_not_a_command(self):
+        self.assertEqual(self.codes("# T\n## Build\n```sh\ncargo build\n./toy --version\n0.1.3\n```\n"), ["cargo build\n./toy --version"])
 
     def test_needs_a_terminal(self):
         self.assertTrue(core._not_the_readmes_fault("ls | toy", "failed to open /dev/tty\n"))

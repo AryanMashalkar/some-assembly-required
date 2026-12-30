@@ -100,6 +100,9 @@ def _blocks(lines):
 def _commands(lang, body):
     """The (line number, command) pairs a person would type from one block, and whether it is a transcript."""
     meaningful = [t.strip() for _, t in body if t.strip() and not t.strip().startswith("#")]
+    if meaningful and re.match(r"> [a-z]", meaningful[0]) and lang not in TRANSCRIPT:  # "> " as the prompt
+        body = [(i, re.sub(r"^(\s*)> ", r"\1$ ", t)) for i, t in body]
+        meaningful = [re.sub(r"^> ", "$ ", t) for t in meaningful]
     prompted = any(t.startswith("$ ") for t in meaningful)
     if not meaningful or (lang in TRANSCRIPT and not prompted):
         return [], False
@@ -127,11 +130,13 @@ def _commands(lang, body):
         known = words[0] in COMMANDS or words[0].startswith("./") or re.match(r"[A-Z_][A-Z0-9_]*=", words[0])
         if not known or words[1:2] in (["ERR!"], ["WARN"]):
             return [], False
-    out = list(body)
+    out = [(i, t) for i, t in body if not re.fullmatch(r"\s*v?\d+(\.\d+)+\s*", t)]  # a bare version is sample output
     while out and not out[0][1].strip():
         out.pop(0)
     while out and not out[-1][1].strip():
         out.pop()
+    if not out:
+        return [], False
     out[0] = (out[0][0], out[0][1].lstrip())
     return out, False
 

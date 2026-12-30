@@ -12,7 +12,7 @@ def check_url(url):
 
 def _not_the_readmes_fault(cmd, out):
     """No Docker here, or a program asked a question nobody can answer."""
-    if "EOFError: EOF when reading a line" in out or re.search(r"/dev/tty\b|not a (tty|terminal)\b|not a TTY", out):
+    if "EOFError: EOF when reading a line" in out or "Detected unsettled top-level await" in out or re.search(r"/dev/tty\b|not a (tty|terminal)\b|not a TTY", out):
         return True
     return bool(R.DOCKER.search(cmd) and re.search(
         r"(docker|docker-compose|podman): (command )?not found|Cannot connect to the Docker daemon|docker daemon socket", out))
@@ -50,13 +50,33 @@ def _missing(tool, out):
     m = re.search(rf"(?:^|[\s:])({names}): (?:command )?not found|No module named '({names})'", out, re.I)
     return m and (m.group(1) or m.group(2))
 
-def _untestable(step, cmd, out, tool, installed):
+def _too_small(out):
+    return "JavaScript heap out of memory" in out
+
+def _shown(out, text):
+    """The README shows this very error: it demonstrates one, for example a helpful message."""
+    return any(len(l) > 20 and re.match(r"error\b", l, re.I) and l in text for l in map(str.strip, out.splitlines()))
+
+def _foreign_command(runner, name):
+    """A Node project that installs no command, so one with its name comes from another package."""
+    return runner.run('cd "$HOME/project" && [ -f package.json ] && ! grep -q \'"bin"\' package.json')[0] == 0
+
+def _untestable(step, cmd, out, tool, installed, text=""):
     """Why a failure of the project's own command says nothing about the README. Empty if it does."""
     name = _missing(tool, out)
     if name:
         return "" if installed else f"This step needs {name} itself, and I found no install step I could run first. Not tested."
     if re.search(r"self-dependencies are not permitted|Refusing to install package with name", out):
         return "This adds the project to a project of your own, and I am standing inside the project itself. Not tested."
+    if _too_small(out):
+        return "This step ran out of memory on my small computer, which says nothing about the README. Not tested."
+    if _shown(out, text):
+        return "The README shows this same error, so it looks like part of the example. Not tested."
+    if re.search(r"--target[ =]\S*musl", cmd) and re.search(r"musl-gcc|exit status: 77|C compiler cannot create", out):
+        return "This step builds for another platform and needs a compiler I don't have. Not tested."
+    lost = re.search(r"(?:gpg: can't open|dpkg: error: cannot access archive) '([^']+)': No such file", out)
+    if lost and lost.group(1) in cmd and not re.search(r"\b(wget|curl)\b", cmd):
+        return f"This step uses {lost.group(1)}, a file you download yourself. Not tested."
     example = EXAMPLES.search(step.heading)
     for f in re.findall(r"(?<!<)<[ \t]*([\w./-]+)", cmd):
         if (example or R.DOCKER.search(cmd)) and f"{f}: No such file or directory" in out:
@@ -130,7 +150,10 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
                 state = "ok" if rc == 0 else "still-running" if rc == 124 else "broken"
                 if state == "broken" and _not_the_readmes_fault(cmd, out):
                     state = "cant-judge"
-                why = _untestable(s, cmd, out, tool, installed) if state == "broken" and s.n not in (overrides or {}) else ""
+                why = _untestable(s, cmd, out, tool, installed, text) if state == "broken" and s.n not in (overrides or {}) else ""
+                own = _missing(own_names(source), out) if state == "broken" and not why and s.n not in (overrides or {}) else ""
+                if own and "command not found" in out and _foreign_command(runner, own):
+                    why = f"This project installs no {own} command, so it comes from another package. Not tested."
                 if why:
                     state, note = "cant-judge", why + "\n"
                 installed = installed or (s.installs and state == "ok")

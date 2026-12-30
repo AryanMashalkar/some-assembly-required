@@ -98,12 +98,13 @@ def sprite_env(*args, timeout=60):
         raise OSError(f"sprite-env {args[0]} did not answer in {timeout}s") from None
     if p.returncode:
         err = p.stderr.decode("utf-8", "replace")
-        kind = NotFound if '"code":"not_found"' in err else NoCapacity if "status=402" in err else OSError
+        kind = NotFound if '"code":"not_found"' in err else NoCapacity if "status=402" in err or '"code":"rate_limited"' in err else OSError
         raise kind(f"sprite-env {' '.join(args[:2])}: {err[:500]}")
     return json.loads(p.stdout.splitlines()[-1])
 
 def create(name, wait=60):
-    """Create one runner. A plan allows few Sprites, and one being deleted still counts for a moment, so wait for room."""
+    """Create one runner. A plan allows few Sprites, and one being deleted still counts for a moment, so wait for room.
+    Creating several in a row is also limited, and that passes in seconds."""
     end = time.monotonic() + wait
     while True:
         try:

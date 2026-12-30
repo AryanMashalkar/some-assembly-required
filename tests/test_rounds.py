@@ -13,7 +13,7 @@ class Rounds(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.dir = pathlib.Path(d.name)
         self.queued = []
-        for k, v in dict(DATA=self.dir, ROUNDS=self.dir / "rounds.state", ROUNDS_KEY=self.dir / "rounds.key", WATCH=[REPO],
+        for k, v in dict(DATA=self.dir, ROUNDS=self.dir / "rounds.state", BADGES=self.dir / "badges.state", ROUNDS_KEY=self.dir / "rounds.key", WATCH=[REPO],
                          seen=[], pool=mock.Mock(submit=lambda f, job: self.queued.append(job))).items():
             p = mock.patch.object(server, k, v)
             p.start()
@@ -38,6 +38,13 @@ class Rounds(unittest.TestCase):
             server.work(self.queued.pop())
         self.assertEqual(server.rounds()[REPO][0]["status"], "elf-tripped")
         self.assertEqual(len(server.start_rounds()), 1)
+
+    def test_badge_is_green_only_after_it_assembled(self):
+        self.assertIn(b"not assembled yet", server.badge(REPO))
+        for status, text in (("assembled", b"assembled by the elf"), ("broken", b"not assembled yet")):
+            server.submit(REPO, "")
+            self.finish(status)
+            self.assertIn(text, server.badge(REPO.upper().replace("HTTPS://GITHUB.COM", "https://github.com")))
 
     def test_a_visitor_job_is_not_a_round(self):
         server.submit(REPO, "")

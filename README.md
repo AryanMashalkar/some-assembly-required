@@ -1,5 +1,7 @@
 # Some Assembly Required 🎄🧶
 
+[![README assembled by the elf](https://sar-home-capd7.sprites.app/badge/AryanMashalkar/some-assembly-required.svg)](https://sar-home-capd7.sprites.app/)
+
 A tacky-sweater elf that pastes your README into a brand-new computer, step by step, and tells you where it
 falls apart. If a step breaks, Gemini suggests a change, the elf proves it on a second clean computer, and the
 owner can open a pull request with it.
@@ -23,6 +25,11 @@ Python standard library only.
 5. The owner, with a secret, can open a pull request on repositories listed in `SAR_PR_REPOS`.
 6. Every morning a schedule wakes the home Sprite, and the elf checks its owner's own projects again (`SAR_WATCH`).
    The page shows the result under "My morning rounds", and says so when a README has just broken.
+
+## Badge
+
+When a README assembles, the page gives you a badge for it: `https://sar-home-capd7.sprites.app/badge/OWNER/PROJECT.svg`.
+It shows the last run, and is grey, never red, for anything else.
 
 ## Run the tests
 

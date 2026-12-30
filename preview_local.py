@@ -146,6 +146,10 @@ class H(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         if path == "/":
             return self.reply(200, (HERE / "page.html").read_bytes(), "text/html; charset=utf-8")
+        if path.startswith("/badge/"):
+            import server
+            server.badges = lambda: {"https://github.com/demo/assembled": "assembled"}
+            return self.reply(200, server.badge("https://github.com/" + path[7:-4]), "image/svg+xml")
         if path == "/rounds":
             import time
             now = time.time()

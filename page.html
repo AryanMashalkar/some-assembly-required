@@ -2,7 +2,7 @@
 <title>Some Assembly Required</title>
 <meta name="description" content="A tacky-sweater elf follows a GitHub project's README on a brand-new computer and tells you which step falls apart.">
 <meta name="theme-color" content="#0a5c58">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src 'self'; connect-src 'self' https://cdn.jsdelivr.net; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' https://cdn.jsdelivr.net; base-uri 'none'; form-action 'self'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c4122f' d='M4 13h24v16H4z'/%3E%3Cpath fill='%23ffb81c' d='M13 13h6v16h-6zM2 8h28v6H2zM16 8C8 8 7 1 12 2c3 1 4 6 4 6s1-5 4-6c5-1 4 6-4 6z'/%3E%3C/svg%3E">
 <style>
 /* Stitch: our own lettering, drawn for this page. Every pixel of a letter is one knitted V. */
@@ -227,6 +227,10 @@ function extras(j,v){if(j.voice){const b=el("button","Hear the elf",v.acts);let 
   b.onclick=()=>{if(a){a.pause();a=null;b.textContent="Hear the elf";return hush(false)}
    const me=a=new Audio("/jobs/"+j.id+"/voice");b.textContent="Hush, elf";hush(true);a.onended=()=>{a=null;b.textContent="Hear the elf";hush(false)};a.play().catch(()=>{if(a===me)lost()})}}
  if(v.rows.length>1){const b=el("button","Watch it again",v.acts,"soft");b.onclick=()=>again(v,b)}
+ if(j.report.first.status==="assembled"&&onGitHub(j.repo)){const c=el("div","",v.fix,"fix"),src=location.origin+"/badge/"+j.repo.slice(19)+".svg",md=`[![README assembled by the elf](${src})](${location.origin}/)`;
+  el("h2","You earned a badge",c);el("p","Put it in your README. It turns grey if a later run doesn't assemble.",c);
+  const i=el("img","",el("p","",c));i.src=src;i.alt="README: assembled by the elf";i.height=22;el("pre",md,c).tabIndex=0;
+  el("button","Copy the badge",el("p","",c),"soft").onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(md);b.textContent="Copied";announce("Copied")}catch{b.textContent="Select the text above to copy it"}}}
  const out=j.report.first.output;if(out&&!v.rows.length&&j.report.first.status==="no-clone"){const d=el("details","",v.c);el("summary","What git said",d);el("pre",out,d,"said").tabIndex=0}}
 let hush=()=>{},again=()=>{};
 function mend(j,v,fix){const c=el("div","",v.fix,"fix");

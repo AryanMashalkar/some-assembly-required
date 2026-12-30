@@ -16,6 +16,7 @@ pool = ThreadPoolExecutor(2)
 lock = threading.Lock()
 slow = threading.Lock()  # one PR or voice clip at a time
 WATCH = [core.check_url("https://github.com/" + r.strip()) for r in os.environ.get("SAR_WATCH", "").split(",") if r.strip()]
+BADGES = DATA / "badges.state"      # the last verdict on each project
 ROUNDS = DATA / "rounds.state"      # the last checks of each watched project
 ROUNDS_KEY = DATA / "rounds.key"    # only someone on this machine can read it, so only the schedule can start a round
 seen = []  # (time, ip)
@@ -43,8 +44,31 @@ def work(job):
         print("job failed", job["id"], repr(e))
         job["state"] = "elf-tripped"
     save(job)
+    if job["state"] == "done":
+        note_badge(job)
     if job.get("rounds"):
         note_round(job)
+
+def badges():
+    return json.loads(BADGES.read_text()) if BADGES.exists() else {}
+
+def note_badge(job):
+    with lock:
+        all_ = badges()
+        all_[job["repo"].lower()] = job["report"]["first"]["status"]
+        tmp = BADGES.with_suffix(".part")
+        tmp.write_text(json.dumps(all_))
+        tmp.replace(BADGES)
+
+def badge(repo):
+    """Green only if the last run assembled. Anything else is grey: a badge is praise, never a pillory."""
+    good = badges().get(repo.lower()) == "assembled"
+    text, color, w = ("assembled by the elf \u2713", "#1f7a43", 146) if good else ("not assembled yet", "#6b6459", 122)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{62 + w}" height="22" role="img" aria-label="README: {text}">'
+            f'<rect width="{62 + w}" height="22" rx="4" fill="#a80f2b"/><path d="M62 0h{w - 4}a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H62z" fill="{color}"/>'
+            f'<path d="M62 0v22" stroke="#ffb81c" stroke-width="2" stroke-dasharray="3 2"/>'
+            f'<g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">'
+            f'<text x="31" y="15">README</text><text x="{62 + w / 2}" y="15">{text}</text></g></svg>').encode()
 
 def rounds():
     return json.loads(ROUNDS.read_text()) if ROUNDS.exists() else {}
@@ -118,12 +142,14 @@ def janitor():
 class H(BaseHTTPRequestHandler):
     timeout = 30
 
-    def reply(self, code, body, ctype="application/json"):
+    def reply(self, code, body, ctype="application/json", cache=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        if cache:
+            self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(data)
 
@@ -131,6 +157,12 @@ class H(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         if path == "/":
             return self.reply(200, (HERE / "page.html").read_bytes(), "text/html; charset=utf-8")
+        if path.startswith("/badge/") and path.endswith(".svg"):
+            try:
+                repo = core.check_url("https://github.com/" + path[7:-4])
+            except ValueError:
+                return self.reply(404, {"error": "not found"})
+            return self.reply(200, badge(repo), "image/svg+xml; charset=utf-8", "no-cache, max-age=0")
         if path == "/rounds":
             done = rounds()
             return self.reply(200, {"repos": [{"repo": r, "checks": done.get(r, [])} for r in WATCH]})

@@ -110,6 +110,7 @@ class Sprites(unittest.TestCase):
         for result, kind in ((done([], 1, b"", b'body={"error":{"code":"not_found"}}'), runners.NotFound),
                              (done([], 1, b"", b'body={"error":{"code":"forbidden"}}'), OSError),
                              (done([], 1, b"", b'status=402 body={"error":{}}' + b" " * 900), runners.NoCapacity),
+                             (done([], 1, b"", b'status=429 body={"error":{"code":"rate_limited"}}'), runners.NoCapacity),
                              (subprocess.TimeoutExpired("x", 1), OSError)):
             with mock.patch.object(runners.subprocess, "run", side_effect=[result]):
                 with self.assertRaises(kind):
