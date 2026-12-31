@@ -3,8 +3,9 @@
 [![README assembled by the elf](https://sar-home-capd7.sprites.app/badge/AryanMashalkar/some-assembly-required.svg)](https://sar-home-capd7.sprites.app/)
 
 A tacky-sweater elf that pastes your README into a brand-new computer, step by step, and tells you where it
-falls apart. If a step breaks, Gemini suggests a change, the elf proves it on a second clean computer, and the
-owner can open a pull request with it.
+falls apart. If a step breaks, Gemini suggests a change, and the elf proves it on a second clean computer.
+
+**Judging? Start with [JUDGE.md](JUDGE.md).** It takes a minute.
 
 Built for Fly.io Hack-mas: a personal agent on a [Sprite](https://docs.fly.io/sprites) using Sprites connectors.
 Python standard library only.
@@ -12,8 +13,8 @@ Python standard library only.
 **Try it:** <https://sar-home-capd7.sprites.app> (up to 20 jobs a day in total). For a README with a deliberate mistake, paste
 <https://github.com/AryanMashalkar/wobbly-toy>.
 
-> **Status:** runs live on Fly.io Sprites, with Gemini through a Sprites connector. Pull requests and the voice are
-> built but not switched on there, and have not been tried against the real services.
+> **Status:** runs live on Fly.io Sprites, with Gemini through a Sprites connector. The code also holds two unfinished
+> extras that are switched off and that the page does not offer; see [DEPLOY.md](DEPLOY.md).
 
 ## How it works
 
@@ -21,9 +22,7 @@ Python standard library only.
 2. For each job it creates a throwaway **runner Sprite** named `sar-run-…`, clones your public repo, and runs up to
    15 shell blocks from the README, one by one. Then it deletes the runner.
 3. Gemini (optional) suggests a fix for the first broken step. A second new runner tries it.
-4. Deepgram (optional) reads the verdict aloud.
-5. The owner, with a secret, can open a pull request on repositories listed in `SAR_PR_REPOS`.
-6. Every morning a schedule wakes the home Sprite, and the elf checks its owner's own projects again (`SAR_WATCH`).
+4. Every morning a schedule wakes the home Sprite, and the elf checks its owner's own projects again (`SAR_WATCH`).
    The page shows the result under "My morning rounds", and says so when a README has just broken.
 
 ## Badge
@@ -61,11 +60,8 @@ What can still go wrong:
   need, and read Fly.io's terms.
 - **If the home Sprite is compromised**, the attacker can use whatever its connectors allow: create Sprites with
   any name (the grant's label does not limit `create`, so this costs money and could create one that matches
-  `sar-home`); run code in and delete Sprites labelled `sar-runner`; spend Gemini and Deepgram
-  quota; and write to the listed GitHub repositories, including their default branch if the connector's grant permits.
-  Protect that branch.
-- **A pull request carries text suggested by a model that read an untrusted README.** Read the diff before pressing
-  the button, and again on GitHub.
+  `sar-home`); run code in and delete Sprites labelled `sar-runner`; and spend Gemini quota.
+- **A fix is text suggested by a model that read an untrusted README.** Read the diff before you use it.
 - A job link is unguessable but not private: anyone who has it sees the output.
 
 ## Cost
@@ -82,14 +78,14 @@ example uses 20). Check the Sprites dashboard after the first day.
   "still running" verdict. It is not called broken, and later steps are not tried.
 - "Verified" means the step, visibly repaired, exited 0 on a clean machine: every original command still runs, with
   at most small path, name or flag corrections, plus recognised setup (install, `cd`, `mkdir`, `export`) before it.
-  Any other suggestion that exits 0 is shown as "suggestion, unproven", with no pull request button. It does not mean
+  Any other suggestion that exits 0 is shown as "suggestion, unproven". It does not mean
   the project works: a small name correction can still pick the wrong file or package, so read the diff.
-- Steps that wait for typing (`read`, logins, editors) or need a Docker that is not there are "can't judge", and
-  stop the run. Detection is by pattern; a script that prompts on its own may still show as broken.
+- A step that needs Docker, a language or tool this computer lacks, another version of one, or a key for an outside
+  service is "needs environment". That is not the README's mistake, so it is not called broken.
+- Steps that wait for typing (`read`, logins, editors) are "can't judge", and stop the run. Detection is by pattern; a script that prompts on its own may still show as broken.
 - Where the README offers alternatives (npm, Docker, from source, "Or:"), one is followed and the rest are marked
   skipped. Recognised by heading or label wording only.
 - Blocks under macOS or Windows headings, and blocks using `brew` or `winget`, are skipped. Parsing is heuristic.
 - The per-visitor limit relies on the `Fly-Client-IP` header, which we have not confirmed Sprite URLs set or protect.
   Without the header there is no per-visitor limit. If visitors can forge it, they can dodge that limit; the hourly
   cap then stops a burst, but someone persistent can still use up the day's cap.
-- The pull request needs the connector's account to be able to push to the repository (no forks).

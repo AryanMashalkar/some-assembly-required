@@ -158,6 +158,15 @@ class PopularShapes(unittest.TestCase):
         self.assertFalse(core._untestable(step, step.code, shown + "\n", {"toy"}, True, "nothing alike"))
         self.assertTrue(core._not_the_readmes_fault("npm init x", "Warning: Detected unsettled top-level await at file:///x"))
 
+    def test_missing_environment_is_not_the_readmes_mistake(self):
+        for out in ("FileNotFoundError: [Errno 2] No such file or directory: 'docker'", "bash: line 19: poetry: command not found",
+                    "error: Required uv version `>=0.13.0` does not match the running version `0.12.23`.",
+                    "KeyError: 'PINECONE_API_KEY'", "Error: DEEPGRAM_API_KEY is not set", "go.mod requires go >= 1.99 (running go 1.24)"):
+            self.assertTrue(core._needs_env(out), out)
+        for out in ("Could not open requirements file: 'requirement.txt'", "bash: npm: command not found", "bash: toy: command not found",
+                    "No such file or directory: 'config.json'", 'npm error Missing script: "test"', "SyntaxError: invalid syntax"):
+            self.assertFalse(core._needs_env(out), out)
+
     def test_angle_bracket_prompt(self):
         self.assertEqual(self.codes("# T\n## Search\n```bash\n> toy netfl\nSoftware/x.py\n```\n"), ["toy netfl"])
 

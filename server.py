@@ -1,5 +1,5 @@
 """Web front door. The page is public; opening a pull request needs the owner's secret."""
-import hmac, json, os, secrets, threading, time
+import hmac, json, os, re, secrets, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -99,6 +99,31 @@ def start_rounds():
             started.append(job["id"])
     return started
 
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSW|CREDENTIAL", re.I)
+SECRET_VALUE = re.compile(r"AIza[\w-]{20}|\bsk-[\w-]{16}|gh[pousr]_\w{20}|github_pat_|\bFlyV1 |\bfo1_|\bfm2_|xox[bp]-|AKIA[A-Z0-9]{12}")
+proved = {"at": 0}
+
+def proof():
+    """Counts and connector names only: never a value, never the name of a setting that looks secret."""
+    with slow:
+        if time.time() - proved["at"] > 60:
+            env = {k: v for k, v in os.environ.items() if v}
+            found = sum(bool(SECRET_NAME.search(k) or SECRET_VALUE.search(v)) for k, v in env.items())
+            try:
+                r = subprocess.run(["sprite-env", "connectors", "list"], capture_output=True, timeout=20)
+                names = sorted(str(c.get("display_name") or c.get("name") or "unnamed")[:60]
+                               for c in json.loads(r.stdout)["connections"])
+            except (OSError, ValueError, KeyError, AttributeError, subprocess.SubprocessError):
+                names = None  # say "unknown" rather than guess
+            proved.update(at=time.time(), body={
+                "api_keys_in_environment": found, "settings_checked": len(env), "active_connectors": names,
+                "gemini": "through a Sprites connector: Fly.io holds the key and this Sprite never sees it"
+                          if "/v1/gateway/" in os.environ.get("GEMINI_BASE", "") else "not through a connector",
+                "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "what_this_is": "This server counting its own settings that look like keys or tokens. It is a self-report; "
+                                "the code is server.py, function proof."})
+        return proved["body"]
+
 def submit(url, ip):
     repo = core.check_url(url)
     now = time.time()
@@ -163,6 +188,8 @@ class H(BaseHTTPRequestHandler):
             except ValueError:
                 return self.reply(404, {"error": "not found"})
             return self.reply(200, badge(repo), "image/svg+xml; charset=utf-8", "no-cache, max-age=0")
+        if path == "/proof":
+            return self.reply(200, proof(), cache="no-store")
         if path == "/rounds":
             done = rounds()
             return self.reply(200, {"repos": [{"repo": r, "checks": done.get(r, [])} for r in WATCH]})
@@ -243,6 +270,7 @@ def make_key():
         f.write(secrets.token_hex(24))
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)  # or errors never reach the service log
     make_key()
     try:
         runners.sweep()  # before any job starts: every sar-run- Sprite is a leftover

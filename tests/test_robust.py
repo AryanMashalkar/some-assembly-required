@@ -125,9 +125,30 @@ class Elf(unittest.TestCase):
             self.assertEqual(elf.suggest("r", "s", "o"), "pip install x && x")
 
     def test_gemini_down_still_reports_the_break(self):
-        with mock.patch.object(elf, "ask", side_effect=OSError("down")):
+        with mock.patch.object(elf, "ask", side_effect=OSError("down")), mock.patch.object(elf, "CAP", 0):
             r = core.assemble(fixture(DOC), runners.LocalRunner)
-        self.assertEqual((r["first"]["status"], r["fix"]), ("broken", None))
+        self.assertEqual((r["first"]["status"], r["fix"], r["no_fix"]), ("broken", None, "slow"))
+
+    def test_one_busy_moment_is_retried(self):
+        with mock.patch.object(elf, "ask", side_effect=[OSError("busy"), '{"code": "pip install x"}']), \
+                mock.patch.object(elf, "RETRY_AFTER", 0):
+            self.assertEqual(elf.suggest("r", "s", "o"), "pip install x")
+
+    def test_a_silent_model_is_given_up_on(self):
+        with mock.patch.object(elf, "CAP", 0.2), self.assertRaises(TimeoutError):
+            elf._race([lambda: server.time.sleep(2)])
+
+class Proof(unittest.TestCase):
+    def test_counts_keys_and_never_shows_them(self):
+        listed = json.dumps({"connections": [{"display_name": "Google Gemini", "gateway_base_url": "http://secret-id"}]}).encode()
+        for env, count in (({"GEMINI_BASE": "http://sprite.internal/v1/gateway/gemini/abc"}, 0),
+                           ({"MY_API_KEY": "hunter2"}, 1), ({"PLAIN": "ghp_" + "a" * 30}, 1)):
+            with mock.patch.dict(server.os.environ, env, clear=True), mock.patch.object(server, "proved", {"at": 0}), \
+                    mock.patch.object(server.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, listed, b"")):
+                body = server.proof()
+            self.assertEqual((body["api_keys_in_environment"], body["active_connectors"]), (count, ["Google Gemini"]))
+            for hidden in ("hunter2", "ghp_", "MY_API_KEY", "abc", "secret-id"):
+                self.assertNotIn(hidden, json.dumps(body))
 
 class Restart(unittest.TestCase):
     def test_unfinished_jobs_resume_and_loops_stop(self):

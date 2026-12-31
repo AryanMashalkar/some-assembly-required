@@ -17,6 +17,31 @@ def _not_the_readmes_fault(cmd, out):
     return bool(R.DOCKER.search(cmd) and re.search(
         r"(docker|docker-compose|podman): (command )?not found|Cannot connect to the Docker daemon|docker daemon socket", out))
 
+RUNTIMES = ("go cargo rustc java javac mvn gradle ruby bundle gem rake php composer dotnet swift mix elixir erl ghc stack cabal "
+            "poetry pdm hatch conda mamba pnpm yarn bun deno flutter dart kubectl helm terraform aws gcloud az fly flyctl "
+            "psql mysql redis-cli mongod ffmpeg").split()
+KEY = r"\b(?:\w*api[_ -]?key|\w*(?:access|auth|secret)[_ -]?(?:token|key)|\w+_TOKEN|client[_ ](?:id|secret)|credentials)\b"
+NEEDS_KEY = re.compile(rf"{KEY}[^\n]{{0,60}}\b(?:not set|not provided|not found|missing|required|must be (?:set|provided)|is empty|invalid)\b|"
+                       rf"\b(?:missing|no|set|provide|invalid|requires?|KeyError:)[^\n]{{0,30}}{KEY}", re.I)
+NEEDS_VERSION = re.compile(r"Required uv version[^\n]*|[^\n]*requires a different Python[^\n]*|[^\n]*Unsupported engine[^\n]*|"
+                           r"[^\n]*The engine \"\w+\" is incompatible[^\n]*|go\.mod requires go >=[^\n]*|"
+                           r"[^\n]*requires rustc [\d.]+ or newer[^\n]*")
+
+def _needs_env(out):
+    """What this computer lacks, when a step failed for that and not for a mistake in the README. Empty if neither."""
+    if re.search(r"(docker|docker-compose|podman)'?: (command )?not found|No such file or directory: '(docker|podman)'|"
+                 r"Cannot connect to the Docker daemon|docker daemon socket|DOCKER_HOST", out):
+        return "This step needs Docker, which my computer doesn't have."
+    lost = re.search(r"(?:^|[\s:'])([\w.+-]+)'?: command not found|No such file or directory: '([\w.+-]+)'", out, re.M)
+    if lost and (lost.group(1) or lost.group(2)) in RUNTIMES:
+        return f"This step needs {lost.group(1) or lost.group(2)}, which my computer doesn't have."
+    version = NEEDS_VERSION.search(out)
+    if version:
+        return f"This step needs another version of a tool than my computer has: {version.group(0).strip()[:160]}"
+    if NEEDS_KEY.search(out):
+        return "This step needs a key or an account with an outside service, and I don't have one."
+    return ""
+
 EXAMPLES = re.compile(r"\b(usage|using|examples?|benchmarks?|how to use|quick ?start|features?|options?|commands?)\b", re.I)
 BARE_APT = re.compile(r"^([ \t]*)(?=(?:apt|apt-get|dpkg)[ \t]+(?:-\S+[ \t]+)*(?:install|update|upgrade|-i)\b)", re.M)
 
@@ -147,7 +172,16 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
                     on_step(r)
                     continue
                 # Exit 124 is our timeout. The process is gone, so later steps cannot be judged.
+                if rc and "Required uv version" in out and s.n not in (overrides or {}):
+                    # A newcomer who installs uv today gets the newest one. Mine is older, so I do the same.
+                    if runner.run('curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1; '
+                                  'export PATH="$HOME/.local/bin:$PATH"; hash -r; uv --version')[0] == 0:
+                        note += "(This project wants a newer uv than mine, so I installed the newest one first.)\n"
+                        rc, out = runner.run(full)
                 state = "ok" if rc == 0 else "still-running" if rc == 124 else "broken"
+                lacks = _needs_env(out) if state == "broken" and s.n not in (overrides or {}) else ""
+                if lacks:
+                    state, note = "needs-env", note + lacks + " That is not the README's mistake. Not tested.\n"
                 if state == "broken" and _not_the_readmes_fault(cmd, out):
                     state = "cant-judge"
                 why = _untestable(s, cmd, out, tool, installed, text) if state == "broken" and s.n not in (overrides or {}) else ""
@@ -186,9 +220,13 @@ def assemble(source, runner_factory, suggest=elf.suggest, on_step=lambda r: None
         try:
             new = suggest(first["readme"], bad["code"], last["results"][-1]["output"])
             if not new or new == bad["code"] or not elf.honest(bad["code"], new):
-                break
+                report["no_fix"] = "none"
+                continue
             fixes = {bad["n"]: new}
             last = attempt(source, runner_factory, overrides=fixes)  # a second, untouched machine
+        except elf.NoAnswer:
+            report["no_fix"] = "slow"
+            break
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
             print("could not try a fix:", repr(e))  # still report what broke
             break

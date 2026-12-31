@@ -55,7 +55,9 @@ class Verified(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SAR_OWNER_SECRET": "s", "SAR_PR_REPOS": "a/b"}):
             h.pr({"secret": "s", "id": "u"})
         self.assertEqual(sent, [403])
-        self.assertIn("if(fix.verified)el(\"button\"", (server.HERE / "page.html").read_text())
+        page = (server.HERE / "page.html").read_text(encoding="utf-8").lower()
+        for gone in ("pull request", "hear the elf", "deepgram"):  # neither is switched on, so the page must not offer it
+            self.assertNotIn(gone, page)
 
 class Judging(unittest.TestCase):
     def test_waiting_for_input_is_not_broken(self):
@@ -87,12 +89,12 @@ class Judging(unittest.TestCase):
                     "## npm\n" + fence("a") + fence("b")):
             self.assertFalse(any(s.skip for s in readme.steps(doc)), doc)
 
-    def test_no_docker_is_cant_judge(self):
+    def test_no_docker_is_a_missing_environment(self):
         with mock.patch.object(runners.LocalRunner, "run", autospec=True, side_effect=lambda self, code, *a, **k:
                                (127, "bash: docker: command not found") if code.startswith("docker") else
                                (0, "README.md\n" + fence("docker compose up")) if "head -c" in code else (0, "")):
             r = core.assemble("x", runners.LocalRunner)
-        self.assertEqual((r["first"]["status"], r["fix"]), ("cant-judge", None))
+        self.assertEqual((r["first"]["status"], r["fix"]), ("needs-env", None))
 
 
 class HostileRepairs(unittest.TestCase):

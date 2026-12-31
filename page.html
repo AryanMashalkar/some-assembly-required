@@ -73,7 +73,7 @@ input::placeholder{color:#5b6a63;opacity:1}
 .strip .now{outline:4px solid var(--mustard);outline-offset:1px;box-shadow:0 0 0 1px var(--ink)}
 .next{width:50px;height:54px;border:3px dashed #7c7059;border-radius:7px;animation:wait 1.4s infinite alternate ease-in-out}
 @keyframes wait{to{opacity:.35}}
-.s-ok{--s:var(--ok);--i:var(--i-ok)}.s-broken{--s:var(--broken);--i:var(--i-broken)}.s-needs-you{--s:var(--needs-you);--i:var(--i-needs)}.s-cant-judge{--s:var(--cant-judge);--i:var(--i-cant)}.s-still-running{--s:var(--still-running);--i:var(--i-still)}.s-skipped{--s:var(--skipped);--i:var(--i-skip)}
+.s-ok{--s:var(--ok);--i:var(--i-ok)}.s-broken{--s:var(--broken);--i:var(--i-broken)}.s-needs-you{--s:var(--needs-you);--i:var(--i-needs)}.s-cant-judge,.s-needs-env{--s:var(--cant-judge);--i:var(--i-cant)}.s-still-running{--s:var(--still-running);--i:var(--i-still)}.s-skipped{--s:var(--skipped);--i:var(--i-skip)}
 .steps>li{position:relative;padding:18px 0 4px;border-top:3px dashed #c9b88f;margin-top:16px;scroll-margin:20px;animation:knit .6s var(--out) both;animation-delay:var(--d,0s)}
 @keyframes knit{from{clip-path:inset(0 0 85% 0);transform:translateY(-8px)}to{clip-path:inset(0 0 0 0)}}
 .top{display:flex;gap:12px;align-items:flex-start}
@@ -180,7 +180,7 @@ footer .edge{margin:0 -16px 54px}
 <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4h22v24H5zM10 11h12M10 16h12M10 21h7"/></svg><span>I read shell blocks in the first 40,000 characters of the README, and try up to 15 steps.</span></li>
 <li><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="11"/><path d="M16 10v7l5 3M12 3h8"/></svg><span>A step that is still going after 120 seconds ends the run. That is not the same as broken.</span></li>
 <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16s5-9 13-9 13 9 13 9-5 9-13 9S3 16 3 16z"/><circle cx="16" cy="16" r="4"/></svg><span>A job link is hard to guess but not private. Anyone who has it can read the output.</span></li>
-</ul><p>Made for Fly.io Hack-mas 2026. Do not tumble dry the elf.</p></div></footer>
+</ul><p>Made for Fly.io Hack-mas 2026. Do not tumble dry the elf. <a href="/proof">No API keys in here: see the live check</a>.</p></div></footer>
 <div id="live" class="sr" role="status"></div>
 <script>
 // The job: ask, poll, show. Everything from the server goes in through textContent.
@@ -188,9 +188,9 @@ const $=s=>document.querySelector(s);
 function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
 let run=0; // only the newest request may draw
 let current="",view=null,tell=()=>{},opened=()=>{}; // the scene listens through tell()
-const WORD={ok:"Worked","still-running":"Still running",broken:"Broke","needs-you":"Needs you","cant-judge":"Can't judge",skipped:"Skipped"};
+const WORD={ok:"Worked","still-running":"Still running",broken:"Broke","needs-you":"Needs you","cant-judge":"Can't judge","needs-env":"Needs environment",skipped:"Skipped"};
 const END={assembled:"It assembled. I am as surprised as you are.","still-running":"One step keeps running, so I stopped there.",broken:"Some assembly FAILED.",
- "needs-you":"The instructions want something only you have.","cant-judge":"One step I can't try from here, so I won't judge it.","no-steps":"I found no steps to follow. Just vibes.",
+ "needs-you":"The instructions want something only you have.","cant-judge":"One step I can't try from here, so I won't judge it.","needs-env":"Needs something my computer doesn't have. Not the README's fault.","no-steps":"I found no steps to follow. Just vibes.",
  "no-readme":"No README. Bold.","no-clone":"I could not open that box. Is the project public?"};
 const kind=s=>"s-"+(WORD[s]?s:"skipped"), announce=t=>{$("#live").textContent=t};
 const onGitHub=u=>/^https:\/\/github\.com\/[\w.\/-]+$/.test(u||"");
@@ -219,13 +219,11 @@ function show(j){const fresh=!view||view.id!==j.id;if(fresh)view=panel(j);
  rows.slice(from).forEach((r,i)=>{const x=row(r,v);x.li.style.setProperty("--d",Math.min(i*.09,.7)+"s");v.rows.push(x)});
  if(j.state==="assembling"&&(!v.rows.length||/^(ok|skipped)$/.test(v.rows[v.rows.length-1].state)))v.next=el("span","",v.strip,"next");
  v.head.className=done&&first.status!=="assembled"&&!WORD[first.status]?"":done?"verdict "+kind(first.status==="assembled"?"ok":first.status):"";
- if(done&&!v.done){v.done=true;extras(j,v);if(fix)mend(j,v,fix)}
+ if(done&&!v.done){v.done=true;extras(j,v);if(fix)mend(j,v,fix);else if(first.status==="broken"){const c=el("div","",v.fix,"fix"),slow=j.report.no_fix==="slow";el("h2",slow?"Gemini took too long":"No fix this time",c);
+  el("p",slow?"I waited, and it didn't answer. What broke above still stands. Try again in a few minutes for a fix.":"What broke above still stands, but I have no fix I could prove.",c)}}
  tell({id:j.id,key:done?first.status==="broken"&&fix&&fix.verified?"fixed":first.status:tripped?"error":j.state==="queued"?"queued":last&&last.state==="broken"?"mending":"working",rows:rows.map(r=>r.state)});
  if(fresh)opened()}
-function extras(j,v){if(j.voice){const b=el("button","Hear the elf",v.acts);let a=null;
-  const lost=()=>{a=null;b.textContent="Hear the elf";hush(false);if(!v.lost)v.lost=el("p","The elf has lost its voice.",v.acts);announce("The elf has lost its voice.")};
-  b.onclick=()=>{if(a){a.pause();a=null;b.textContent="Hear the elf";return hush(false)}
-   const me=a=new Audio("/jobs/"+j.id+"/voice");b.textContent="Hush, elf";hush(true);a.onended=()=>{a=null;b.textContent="Hear the elf";hush(false)};a.play().catch(()=>{if(a===me)lost()})}}
+function extras(j,v){
  if(v.rows.length>1){const b=el("button","Watch it again",v.acts,"soft");b.onclick=()=>again(v,b)}
  if(j.report.first.status==="assembled"&&onGitHub(j.repo)){const c=el("div","",v.fix,"fix"),src=location.origin+"/badge/"+j.repo.slice(19)+".svg",md=`[![README assembled by the elf](${src})](${location.origin}/)`;
   el("h2","You earned a badge",c);el("p","Put it in your README. It turns grey if a later run doesn't assemble.",c);
@@ -237,13 +235,7 @@ function mend(j,v,fix){const c=el("div","",v.fix,"fix");
  el("h2",fix.verified?"Darned it. Proven on a second brand-new computer.":"Suggestion, unproven. It exits cleanly, but I can't show it does what the step meant.",c);
  el("p",`For step ${fix.step}:`,c);const pre=el("pre","",c);pre.tabIndex=0;
  for(const l of (fix.diff||fix.code).match(/[^\n]*\n|[^\n]+$/g)||[])el("span",l,pre,!fix.diff?"":/^(\+\+\+|---|@@)/.test(l)?"dim":l[0]==="+"?"add":l[0]==="-"?"del":"");
- if(fix.then!=="assembled")el("p","That step works now, but something later still needs attention.",c);
- if(fix.verified&&onGitHub(j.pr)){link(j.pr,"See the pull request",el("p","",c));return}
- if(fix.verified)el("button","Send pull request (owner only)",el("p","",c),"soft").onclick=e=>{const b=e.currentTarget;b.hidden=true;
-  const f=el("form","",c),l=el("label","Owner secret",f),i=el("input","",f),s=el("button","Send it",f),x=el("p","",c);i.type="password";i.required=true;i.autocomplete="off";i.id="secret";l.htmlFor="secret";x.setAttribute("role","status");i.focus();
-  f.onsubmit=async e=>{e.preventDefault();s.disabled=true;x.textContent="Sending…";const secret=i.value;i.value="";
-   try{const a=await post("/pr",{id:j.id,secret});x.textContent="";if(onGitHub(a.url)){link(a.url,"The pull request is open. See it on GitHub.",x);f.hidden=true}else x.textContent=a.error||"The pull request did not go through."}
-   catch(e){x.textContent="The pull request did not go through."}s.disabled=false}}}
+ if(fix.then!=="assembled")el("p","That step works now, but something later still needs attention.",c);}
 async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.json()}
 function fail(text){view=null;$("#out").textContent="";const c=el("div","",$("#out"),"wool");el("h2","Snagged",c);el("p",text,c);announce(text);tell({id:"",key:"error",rows:[]});opened()}
 async function poll(id,mine,misses=0){if(mine!==run)return;current=id;
@@ -264,7 +256,7 @@ $("#f").onsubmit=async e=>{e.preventDefault();const mine=++run,go=$("#go");go.di
  finally{if(mine===run){go.disabled=false;go.textContent="Assemble it"}}};
 if(location.hash)poll(location.hash.slice(1),run);
 // The daily checks. A quiet extra: without it the page is complete.
-const ROUND={assembled:"It still assembles.",broken:"The README broke.","still-running":"One step never finished.","needs-you":"One step needs a person.","cant-judge":"One step I can't judge.","no-steps":"No steps to follow.","no-readme":"No README.","no-clone":"I could not open it.","elf-tripped":"I tripped. I will try again."};
+const ROUND={assembled:"It still assembles.",broken:"The README broke.","still-running":"One step never finished.","needs-you":"One step needs a person.","cant-judge":"One step I can't judge.","needs-env":"One step needs something I don't have.","no-steps":"No steps to follow.","no-readme":"No README.","no-clone":"I could not open it.","elf-tripped":"I tripped. I will try again."};
 fetch("/rounds").then(r=>r.ok?r.json():{repos:[]}).then(a=>{const ul=$("#rounds ul");for(const p of a.repos){const c=p.checks[0];if(!c||!onGitHub(p.repo))continue;
  const good=c.status==="assembled",li=el("li","",ul,kind(good?"ok":WORD[c.status]?c.status:"skipped")),i=el("span","",li,"patch"),t=el("div","",li);el("i","",i);el("b",p.repo.slice(19),t);
  const was=p.checks[1]&&p.checks[1].status!==c.status&&c.status!=="elf-tripped"?" That is new since the check before.":"";
@@ -275,7 +267,7 @@ fetch("/rounds").then(r=>r.ok?r.json():{repos:[]}).then(a=>{const ul=$("#rounds 
 <script id="wool">
 // Everything knitted, flat or 3D, comes from here: a grid of colours, drawn one V at a time.
 const C={ink:"#14251f",cream:"#fff4dc",teal:"#0a5c58",deep:"#063a39",cherry:"#a80f2b",red:"#d3142f",pink:"#ff5fa2",mustard:"#ffb81c",turq:"#22c3b8",green:"#1f8a4c",skin:"#ffcfa6",skin2:"#ea9f76",ginger:"#d9661f",night:"#0c2420",wood:"#b9773a",grey:"#8d8574",violet:"#7a55cc",blue:"#1787ad"};
-const ROWC={ok:C.green,broken:"#ff2747","needs-you":C.mustard,"cant-judge":C.violet,"still-running":C.blue,skipped:C.grey};
+const ROWC={ok:C.green,broken:"#ff2747","needs-you":C.mustard,"cant-judge":C.violet,"needs-env":C.violet,"still-running":C.blue,skipped:C.grey};
 const mq=matchMedia("(prefers-reduced-motion:reduce)");
 function shade(h,a){const n=parseInt(h.slice(1),16),t=a<0?0:255,k=Math.abs(a);return"#"+[16,8,0].map(s=>Math.round((n>>s&255)*(1-k)+t*k).toString(16).padStart(2,"0")).join("")}
 function cv(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
@@ -448,7 +440,7 @@ function gift(i){const p=PAPER[serial++%5],g=G(),b={i,g,p,t:0,state:"",open:0,ov
  b.toy=G();b.toy.position.y=.45;g.add(b.toy);b.toy.visible=false;boxes.push(b);return b}
 function resolve(b,s){b.state=s;b.t=0;const put=o=>{b.toy.clear();b.toy.add(o);b.toy.visible=true;b.toy.scale.setScalar(.01)};
  if(s==="ok"){put(mesh(starB,gold));burst(b,70)}else if(s==="broken"){const o=G();const h=b.coil=mesh(helix,shine("#d5dde0",{metalness:.95,roughness:.25}),o);h.scale.set(1,.9,1);b.end=mesh(ball,shine(C.red),o,0,.95,0,.12);put(o);puff(b)}
- else if(s==="skipped"){put(sign("SKIP",C.grey))}else put(sign({"needs-you":"YOU",'cant-judge':"?","still-running":"STILL"}[s]||"?",{"needs-you":"#a86400","cant-judge":C.violet}[s]||C.blue))}
+ else if(s==="skipped"){put(sign("SKIP",C.grey))}else put(sign({"needs-you":"YOU",'cant-judge':"?","needs-env":"KIT","still-running":"STILL"}[s]||"?",{"needs-you":"#a86400","cant-judge":C.violet,"needs-env":C.violet}[s]||C.blue))}
 const slot=k=>k<0?-1.62+k*1.5:k<1?mix(-1.62,1.66,k):1.66+(k-1)*1.42;
 
 /* confetti, smoke, drifting lint */
@@ -463,7 +455,7 @@ const P=(L,Rr,o)=>({L,R:Rr,lid:-.32,brow:0,frown:0,smile:-.12,open:0,tilt:0,yaw:
 const POSE={idle:P(REST,RESTR,{lid:-.18,tilt:.05}),queued:P(REST,[.52,1.52,1.12],{lid:.02,tilt:-.16,smile:-.2}),working:P([-1.3,1.55,1.05],[-.42,.8,1.3],{yaw:-.5,pitch:.24,lean:.1,frown:.5,brow:-.03,smile:-.05}),mending:P([-1.25,1.05,1.1],[-.5,.75,1.3],{yaw:-.55,pitch:.3,lean:.12,frown:-.7,brow:.06,smile:-.55,lid:-.6}),
  assembled:P([-1.45,2.75,.45],[1.45,2.75,.45],{lid:-1.1,brow:.16,smile:.9,open:.8}),fixed:P([-1.15,1.25,1.15],[1.2,1.75,1.05],{yaw:-.15,smile:.8,lid:-.45,brow:.07,tilt:-.1}),broken:P([-.86,1.95,.95],[.86,1.95,.95],{lid:-1.05,brow:.14,frown:-.9,smile:-.8,open:.65,yaw:-.12}),
  "needs-you":P([-1.02,.5,.72],[.62,1.25,2.05],{lid:-.55,brow:.1,frown:.35,smile:.1,lean:-.08}),"cant-judge":P([-1.62,1.35,.8],[1.62,1.35,.8],{tilt:.2,brow:.17,smile:-.35,lid:-.4,frown:-.2}),"still-running":P([-1.2,1.35,1.12],[.5,1.55,1.12],{lid:.2,yaw:-.25,tilt:-.14,smile:-.3}),
- "no-steps":P([-1.62,1.35,.8],[.8,2.6,.5],{yaw:-.3,pitch:.2,brow:.12,lid:-.5,tilt:.1}),error:P([-1.55,2,.5],[1.5,1.6,.6],{tilt:.42,lid:-1,brow:.14,frown:-.9,smile:-.6,open:.4})};POSE["no-readme"]=POSE["no-steps"];POSE["no-clone"]=P([-1.05,1.15,1.1],[-.35,1.05,1.25],{yaw:-.4,pitch:.2,frown:.8,smile:-.4});
+ "no-steps":P([-1.62,1.35,.8],[.8,2.6,.5],{yaw:-.3,pitch:.2,brow:.12,lid:-.5,tilt:.1}),error:P([-1.55,2,.5],[1.5,1.6,.6],{tilt:.42,lid:-1,brow:.14,frown:-.9,smile:-.6,open:.4})};POSE["no-readme"]=POSE["no-steps"];POSE["needs-env"]=POSE["cant-judge"];POSE["no-clone"]=P([-1.05,1.15,1.1],[-.35,1.05,1.25],{yaw:-.4,pitch:.2,frown:.8,smile:-.4});
 let m={key:"idle",rows:[]},id="",done=0,pos=0,hold=0,work=0,t=0,cur={...P(REST,RESTR)},hop=0,hopV=0,sq=0,sqV=0,blink=3,rows=[],replaying=false,cheer=0,W=1,H=1;
 const mouse={x:.1,y:.1,tx:.1,ty:.1,hit:0};
 const busy=()=>["queued","working"].includes(m.key),bad=s=>s&&s!=="ok"&&s!=="skipped";
@@ -545,7 +537,7 @@ api.ready=(gl.compileAsync?gl.compileAsync(world,cam):Promise.resolve()).then(()
 </script>
 <script id="ui">
 const LINES={idle:"This sweater itches. Give me a box to open.",queued:"There is a line. I am standing in it for you.",working:"Following the instructions. Literally.",mending:"It was like that when I got here.",assembled:"Huh.",fixed:"Good as new. Itchier, though.",broken:"It was like that when I got here.",
- "needs-you":"Your turn. I don't have one of those.","cant-judge":"Not my box to judge.","still-running":"It won't stop, so I did.","no-steps":"Lovely box. Nothing in it.","no-readme":"No paper in this box at all.","no-clone":"It's taped shut.",error:"I'm fine. The lights are not."};
+ "needs-you":"Your turn. I don't have one of those.","cant-judge":"Not my box to judge.","needs-env":"I don't own that tool.","still-running":"It won't stop, so I did.","no-steps":"Lovely box. Nothing in it.","no-readme":"No paper in this box at all.","no-clone":"It's taped shut.",error:"I'm fine. The lights are not."};
 const POKES=["Ow.","Careful, the nose is load-bearing.","Hand wash only.","I am on the clock.","That pompom is structural.","It's not a costume. It's a condition."];
 let mood={key:"idle",rows:[],id:""},scene=null,still=false,poked=0,seen=true;
 const calm=()=>still||mq.matches||document.hidden||!seen;
@@ -558,7 +550,7 @@ again=(v,b)=>{clearInterval(walk);let i=0;const step=()=>{v.rows.forEach((r,k)=>
  b.disabled=true;b.textContent="Watching…";scene&&scene.replay();step();walk=setInterval(()=>{if(v!==view)return clearInterval(walk);step()},1500)};
 
 /* The elf as a flat knitted picture: shown until the 3D is ready, and for good if it never is. */
-function elf(m,lit){const g=grid(52,58),b=m.key,up=b==="assembled"||b==="fixed",shrug=/judge|^no-/.test(b),sad=/broken|mending|error/.test(b),K=C.ink;
+function elf(m,lit){const g=grid(52,58),b=m.key,up=b==="assembled"||b==="fixed",shrug=/judge|env|^no-/.test(b),sad=/broken|mending|error/.test(b),K=C.ink;
  g.e(26,51,17,20,C.red);g.r(9,51,35,7,C.red);                                         // sweater
  for(let x=9;x<43;x++){g.p(x,37,x%2?C.cream:C.green).p(x,38,C.cream).p(x,39,x%2?C.green:C.cream)}
  g.m(21,40,DEER,C.cream);g.r(25,48,3,2,lit%2?"#ff9db0":C.pink);
@@ -592,7 +584,7 @@ const ART=[g=>{g.r(3,10,27,9,C.cream).r(4,11,25,7,"#ffffff");for(let i=0;i<8;i++
 slides.forEach((s,i)=>{const c=s.querySelector("canvas"),g=grid(56,38,[C.teal,C.violet,C.green,C.deep,C.blue][i]);for(let y=0;y<38;y++)for(let x=(y%8<4?2:6);x<56;x+=8)if(y%4===1)g.p(x,y,shade(g.d[0][0],.14));
  fair(g,30);ART[i](g);c.width=56*12;c.height=38*11;s.setAttribute("role","group");s.setAttribute("aria-label",`${i+1} of ${slides.length}`);s.g=g;const x=c.getContext("2d");knit(x,g,12,11);
  const b=el("button","",dots);b.setAttribute("aria-label",`Slide ${i+1}`);b.onclick=()=>{stop();go(i)}});
-for(const k of["ok","broken","needs-you","cant-judge","still-running","skipped"]){const li=el("li","",$(".legend"),"s-"+k);el("i","",el("span","",li,"patch"));el("span",WORD[k],li)}
+for(const k of["ok","broken","needs-you","needs-env","cant-judge","still-running","skipped"]){const li=el("li","",$(".legend"),"s-"+k);el("i","",el("span","",li,"patch"));el("span",WORD[k],li)}
 function reknit(s){if(calm())return;const c=s.querySelector("canvas"),x=c.getContext("2d"),t0=performance.now();let y=0;x.fillStyle=C.deep;x.fillRect(0,0,c.width,c.height);cancelAnimationFrame(s.raf);
  const f=t=>{const n=Math.min(38,Math.max(1,Math.ceil((t-t0)/900*38)));if(n>y){knit(x,s.g,12,11,{from:y,to:n});y=n}if(y<38)s.raf=requestAnimationFrame(f)};s.raf=requestAnimationFrame(f)}
 function mark(i,first){if(i===at&&!first)return;at=i;slides.forEach((s,k)=>s.classList.toggle("on",k===i));[...dots.children].forEach((d,k)=>d.setAttribute("aria-current",k===i));if(!first){reknit(slides[i]);if(!playing)announce(`Slide ${i+1} of ${slides.length}: ${slides[i].querySelector("h3").textContent}`)}due=performance.now()+7000}
