@@ -147,6 +147,7 @@ class Infrastructure(unittest.TestCase):
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
         runner = runners.LocalRunner()
+        runner.facts = {}
         self.addCleanup(runner.close)
         for path, isolated in (("no", True), ("other", False), ("yes", False)):
             base = f"http://127.0.0.1:{srv.server_port}/{path}"

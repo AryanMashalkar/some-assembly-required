@@ -1,0 +1,89 @@
+{
+ "note": "12 public projects I picked and really ran on January 1, 2027, in one go. None was called broken. Each link opens the run itself.",
+ "runs": [
+  {
+   "repo": "https://github.com/superfly/sprites-connectors",
+   "status": "needs-you",
+   "secs": 2.3,
+   "id": "951554181f672d99",
+   "at": 1798778317
+  },
+  {
+   "repo": "https://github.com/superfly/flyctl",
+   "status": "cant-judge",
+   "secs": 3.1,
+   "id": "34e26eb2f873c870",
+   "at": 1798778317
+  },
+  {
+   "repo": "https://github.com/pinecone-io/pinecone-python-client",
+   "status": "still-running",
+   "secs": 131.4,
+   "id": "d9e79f725522e885",
+   "at": 1798778319
+  },
+  {
+   "repo": "https://github.com/box/box-python-sdk",
+   "status": "no-steps",
+   "secs": 5.9,
+   "id": "0d6747df81119bbb",
+   "at": 1798778320
+  },
+  {
+   "repo": "https://github.com/workos/workos-python",
+   "status": "assembled",
+   "secs": 14.1,
+   "id": "c4dc37a27b9997c7",
+   "at": 1798778326
+  },
+  {
+   "repo": "https://github.com/deepgram/deepgram-python-sdk",
+   "status": "needs-env",
+   "secs": 37.4,
+   "id": "be953b6a1cfacfdf",
+   "at": 1798778340
+  },
+  {
+   "repo": "https://github.com/nextcloud/calendar",
+   "status": "needs-env",
+   "secs": 7.3,
+   "id": "6da9ea44f7c0e40c",
+   "at": 1798778378
+  },
+  {
+   "repo": "https://github.com/psf/requests",
+   "status": "assembled",
+   "secs": 11.6,
+   "id": "f9a0e55ba0b149b4",
+   "at": 1798778385
+  },
+  {
+   "repo": "https://github.com/chalk/chalk",
+   "status": "assembled",
+   "secs": 28.3,
+   "id": "d54b640351b20b66",
+   "at": 1798778397
+  },
+  {
+   "repo": "https://github.com/axios/axios",
+   "status": "assembled",
+   "secs": 28.4,
+   "id": "dde23b265804bdfe",
+   "at": 1798778425
+  },
+  {
+   "repo": "https://github.com/pallets/click",
+   "status": "cant-judge",
+   "secs": 10.0,
+   "id": "a18e4087185c362c",
+   "at": 1798778451
+  },
+  {
+   "repo": "https://github.com/tj/commander.js",
+   "status": "cant-judge",
+   "secs": 9.2,
+   "id": "cd5c35c3bb47e951",
+   "at": 1798778453
+  }
+ ]
+}

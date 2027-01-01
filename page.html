@@ -114,6 +114,16 @@ summary::before{content:"";width:12px;height:12px;background:currentColor;clip-p
 #rounds li b{overflow-wrap:anywhere}#rounds li a{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:600px){#rounds li{grid-template-columns:auto 1fr}#rounds li>a{grid-column:2}}
 
+/* real runs, and what is left of them */
+.quick{display:flex;gap:10px 16px;align-items:center;margin-top:16px}.quick button{flex:none}.quick p{font-size:15px;line-height:1.35}
+.brag{margin-top:14px;padding-top:12px;border-top:3px dashed #c9b88f;display:grid;gap:6px;font-size:15px;line-height:1.4}.brag a{font-weight:700}
+.tape{font-size:15px;line-height:1.4;padding:10px 12px;background:#dff3ee;border:3px dashed #0a5c58;margin-bottom:14px}
+#board{position:relative;z-index:1;padding:0 16px 56px}#board .wool{max-width:960px;margin:auto}#board p{margin-top:8px;max-width:64ch}
+#board ul{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:0 28px}
+#board li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;border-top:3px dashed #14251f55;padding:10px 0}#board li b{overflow-wrap:anywhere;line-height:1.25}
+#board .patch{width:36px;height:36px}#board .patch i{width:20px;height:20px}#board li a{display:inline-flex;align-items:center;min-height:44px}#board li div{font-size:15px}
+.knitted{font:17px/1.45 var(--elf)}
+
 /* care label */
 footer{position:relative;z-index:1;background:var(--mustard) var(--w-mustard);padding:0 16px 72px}
 footer .edge{margin:0 -16px 54px}
@@ -129,18 +139,19 @@ footer .edge{margin:0 -16px 54px}
  #scene{position:relative;height:var(--sceneh)}
  .flow{padding:0 14px 34px;gap:16px;min-height:0}
  .flow>*{width:100%}
- h1{height:var(--sceneh);margin-bottom:-26px;font-size:min(12vw,84px,5.9svh);padding-top:12px}
+ h1{height:var(--sceneh);margin-bottom:-26px;font-size:min(10.5vw,84px,4.6svh);padding-top:12px}
  #scene::after{background:linear-gradient(180deg,#04292a99,transparent 40%)}
  #portrait{right:50%;transform:translateX(50%);height:62%;bottom:0}
- #bubble{top:calc(var(--sceneh)*.36);right:10px;max-width:142px;font-size:15px;padding:8px 11px}
+ #bubble{top:calc(var(--sceneh)*.36 + 14px);right:10px;max-width:142px;font-size:15px;padding:8px 11px}
  .side{bottom:33px;left:12px;right:12px;justify-content:space-between}#poke,#still{font-size:14px;padding:8px 13px}
  .job .ask{order:3}
  .slide{grid-template-columns:1fr}.slide canvas{height:auto}
  .dots{order:-1;flex-basis:100%;justify-content:center}
  .wool{border-width:14px;padding:12px}
 }
+@media(max-width:480px) and (max-height:700px){.quick p{display:none}}
 @media(max-width:900px) and (max-height:480px){#stage{--sceneh:255px}h1{font-size:30px}}
-@media(max-width:480px){.legend{gap:8px}form button{flex:1}}
+@media(max-width:480px){.legend{gap:8px}form button{flex:1}#stage{--sceneh:clamp(250px,36svh,400px)}.ask{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ask>*,.ask form>*{grid-column:1/-1;margin:0}.ask form,.quick{display:contents}.ask #go,.ask #tape{grid-column:auto;width:auto;padding-inline:8px;font-size:16px}.quick p{grid-column:1/-1;font-size:14px;margin:0}.brag{font-size:14px;line-height:1.35}.ask p{line-height:1.4}}button[aria-disabled=true]{filter:saturate(.35);cursor:progress}
 .calm *,.calm *::before{animation:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.slide{transform:none}}
 @media(forced-colors:active){.patch i,.strip i{background:CanvasText}button{border:2px solid}}
@@ -150,8 +161,11 @@ footer .edge{margin:0 -16px 54px}
 <section id="stage" aria-label="The workshop">
   <div class="flow">
   <h1><span>Some</span> <span>Assembly</span> <span>Required</span></h1>
-  <div class="wool ask"><p>Give me a GitHub project. I follow its README step by step, on a brand-new computer, in this sweater. Then I tell you which step fell apart.</p>
+  <div class="wool ask"><p>Give me a GitHub project. I follow its README on a brand-new Fly Sprite, find the step that falls apart, and prove a fix on a second one. In this sweater.</p>
    <form id="f"><label for="repo">GitHub project link</label><input id="repo" name="repo" required placeholder="https://github.com/owner/project" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"><button id="go">Assemble it</button></form>
+   <div class="quick"><button id="tape" class="soft" type="button">Watch a real run</button><p>A recording from my own rounds: broken, fixed, proven. Five seconds, no queue.</p></div>
+   <ul class="brag"><li><b>Nextcloud Calendar</b> <a href="https://github.com/nextcloud/calendar/pull/9554" target="_blank" rel="noopener noreferrer">merged our README fix</a> on Dec 30. We ran one of its two commands, on a single test file, and checked the other (composer) by reading.</li>
+    <li><b>0 API keys in here.</b> <a href="/proof">Check it yourself, live</a>.</li></ul>
    <noscript><p>The elf needs JavaScript to take your link.</p></noscript></div>
   <div id="out"></div>
  </div>
@@ -161,6 +175,8 @@ footer .edge{margin:0 -16px 54px}
 </section>
 <section id="rounds" aria-labelledby="roundsh" hidden><div class="wool"><h2 id="roundsh">My morning rounds</h2>
  <p>I live here. Every morning I put the sweater on and check my owner's projects again, whether anyone asked or not.</p><ul></ul></div></section>
+<section id="board" aria-labelledby="boardh" hidden><div class="wool"><h2 id="boardh">Runs on real projects</h2><p id="boardp"></p><ul></ul>
+ <p class="knitted" id="knitted"></p></div></section>
 <section id="how" aria-roledescription="carousel" aria-labelledby="howh">
  <div class="edge"></div>
  <div class="inner"><h2 class="big" id="howh">How it works</h2></div>
@@ -180,7 +196,7 @@ footer .edge{margin:0 -16px 54px}
 <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4h22v24H5zM10 11h12M10 16h12M10 21h7"/></svg><span>I read shell blocks in the first 40,000 characters of the README, and try up to 15 steps.</span></li>
 <li><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="11"/><path d="M16 10v7l5 3M12 3h8"/></svg><span>A step that is still going after 120 seconds ends the run. That is not the same as broken.</span></li>
 <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16s5-9 13-9 13 9 13 9-5 9-13 9S3 16 3 16z"/><circle cx="16" cy="16" r="4"/></svg><span>A job link is hard to guess but not private. Anyone who has it can read the output.</span></li>
-</ul><p>Made for Fly.io Hack-mas 2026. Do not tumble dry the elf. <a href="/proof">No API keys in here: see the live check</a>.</p></div></footer>
+</ul><p>Made for Fly.io Hack-mas 2026. Do not tumble dry the elf. <a href="/proof">No API keys in here: check it live</a>.</p></div></footer>
 <div id="live" class="sr" role="status"></div>
 <script>
 // The job: ask, poll, show. Everything from the server goes in through textContent.
@@ -201,9 +217,9 @@ function row(r,v){const li=el("li","",v.steps,kind(r.state)),top=el("div","",li,
  if(r.output){const d=el("details","",li);d.open=r.state!=="ok";el("summary",r.exit===undefined?"Why":r.state==="ok"?"What it printed":"What happened",d);el("pre",r.output,d,"said").tabIndex=0}
  const b=el("button","",v.strip,kind(r.state));el("i","",b);el("span",r.n,b);b.type="button";b.setAttribute("aria-label",`Go to step ${r.n}: ${WORD[r.state]||r.state}`);
  b.onclick=()=>{li.scrollIntoView({block:"start"});li.tabIndex=-1;li.focus({preventScroll:true})};return{key:JSON.stringify(r),li,b}}
-function panel(j){const o=$("#out");o.textContent="";const c=el("div","",o,"wool"),v={id:j.id,c,rows:[],head:el("h2","",c)};v.note=el("p","",c);
+function panel(j){const o=$("#out");o.textContent="";const c=el("div","",o,"wool"),v={id:j.id,c,rows:[],head:el("h2","",c)};v.note=el("p","",c);if(j.tape)c.prepend(el("p",j.tape,c,"tape"));
  if(onGitHub(j.repo)){const p=el("p","",c,"repo");link(j.repo,j.repo.slice(19),p)}
- v.acts=el("div","",c,"acts");v.strip=el("div","",c,"strip");v.fix=el("div","",c);v.steps=el("ol","",c,"steps");return v}
+ v.facts=el("p","",c,"repo");v.acts=el("div","",c,"acts");v.strip=el("div","",c,"strip");v.fix=el("div","",c);v.steps=el("ol","",c,"steps");return v}
 function count(rows){const n={};for(const r of rows){const w=(WORD[r.state]||r.state).toLowerCase();n[w]=(n[w]||0)+1}
  return `${rows.length} ${rows.length===1?"step":"steps"}: `+Object.keys(n).map(w=>`${n[w]} ${w}`).join(", ")+"."}
 function show(j){const fresh=!view||view.id!==j.id;if(fresh)view=panel(j);
@@ -223,7 +239,9 @@ function show(j){const fresh=!view||view.id!==j.id;if(fresh)view=panel(j);
   el("p",slow?"I waited, and it didn't answer. What broke above still stands. Try again in a few minutes for a fix.":"What broke above still stands, but I have no fix I could prove.",c)}}
  tell({id:j.id,key:done?first.status==="broken"&&fix&&fix.verified?"fixed":first.status:tripped?"error":j.state==="queued"?"queued":last&&last.state==="broken"?"mending":"working",rows:rows.map(r=>r.state)});
  if(fresh)opened()}
-function extras(j,v){
+function extras(j,v){const m=j.report.first.machine||{},f=j.report.fix;
+ if(m.ready_secs)v.facts.textContent=`New computer ready in ${m.ready_secs} s.`+(m.connectors_refused?" It asked for my Gemini connector and got a 403, as it should.":"")+(f&&f.secs?` The second one took ${f.secs} s to prove the fix.`:"");
+ if(!j.tape)stitches();
  if(v.rows.length>1){const b=el("button","Watch it again",v.acts,"soft");b.onclick=()=>again(v,b)}
  if(j.report.first.status==="assembled"&&onGitHub(j.repo)){const c=el("div","",v.fix,"fix"),src=location.origin+"/badge/"+j.repo.slice(19)+".svg",md=`[![README assembled by the elf](${src})](${location.origin}/)`;
   el("h2","You earned a badge",c);el("p","Put it in your README. It turns grey if a later run doesn't assemble.",c);
@@ -237,7 +255,8 @@ function mend(j,v,fix){const c=el("div","",v.fix,"fix");
  for(const l of (fix.diff||fix.code).match(/[^\n]*\n|[^\n]+$/g)||[])el("span",l,pre,!fix.diff?"":/^(\+\+\+|---|@@)/.test(l)?"dim":l[0]==="+"?"add":l[0]==="-"?"del":"");
  if(fix.then!=="assembled")el("p","That step works now, but something later still needs attention.",c);}
 async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.json()}
-function fail(text){view=null;$("#out").textContent="";const c=el("div","",$("#out"),"wool");el("h2","Snagged",c);el("p",text,c);announce(text);tell({id:"",key:"error",rows:[]});opened()}
+function fail(text,resting){view=null;$("#out").textContent="";const c=el("div","",$("#out"),"wool");el("h2","Snagged",c);el("p",text,c);announce(text);
+ if(resting){el("p","You can still watch a real one. That costs nothing and never runs out.",c);const b=el("button","Watch a real run",el("div","",c,"acts"));b.type="button";b.onclick=()=>replay()}tell({id:"",key:"error",rows:[]});opened()}
 async function poll(id,mine,misses=0){if(mine!==run)return;current=id;
  try{const r=await fetch("/jobs/"+encodeURIComponent(id));if(mine!==run)return;
   if(r.status===404)return fail("I have no job by that name.");
@@ -249,12 +268,34 @@ async function poll(id,mine,misses=0){if(mine!==run)return;current=id;
   setTimeout(()=>poll(id,mine,misses+1),3000)}}
 // People paste deep links and bare names. Send the project itself; the server has the last word.
 function tidy(t){t=String(t||"").trim();const m=/^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w-]+)\/([\w.-]+)/i.exec(t)||/^([\w-]+)\/([\w.-]+)$/.exec(t);return m?`https://github.com/${m[1]}/${m[2]}`:t}
-$("#f").onsubmit=async e=>{e.preventDefault();const mine=++run,go=$("#go");go.disabled=true;go.textContent="Handing it over…";
+$("#f").onsubmit=async e=>{e.preventDefault();const mine=++run,go=$("#go");sending=go.disabled=true;idle();go.textContent="Handing it over…";
  try{const a=await post("/jobs",{repo:tidy($("#repo").value)});if(mine!==run)return;
-  if(a.error)return fail(a.error);location.hash=current=a.id;poll(a.id,mine)}
+  if(a.error)return fail(a.error,a.resting);location.hash=current=a.id;poll(a.id,mine)}
  catch(e){if(mine===run)fail("The elf did not answer. Try again.")}
- finally{if(mine===run){go.disabled=false;go.textContent="Assemble it"}}};
-if(location.hash)poll(location.hash.slice(1),run);
+ finally{sending=go.disabled=false;go.textContent="Assemble it";idle()}};
+// The recording: a real job file, shown at walking pace. Nothing runs.
+let reels=0,sending=false;
+function idle(){$("#tape").ariaDisabled=String(sending)}
+async function replay(){if(sending)return;const mine=++run,nap=s=>new Promise(r=>setTimeout(r,s*1000));
+ try{const r=await fetch("/replay");if(mine!==run)return;if(r.status===404)return fail("Nothing recorded yet. Give me a project instead.");if(!r.ok)throw r.status;
+  const j=await r.json();if(mine!==run)return;const id=j.id+"-tape"+ ++reels,rows=j.report.first.results,when=new Date(j.at*1000).toLocaleString([],{dateStyle:"medium",timeStyle:"short"});
+  const tape=`Recorded ${when}. These are the real commands, output and fix from that run.${j.took?` It took ${Math.round(j.took)} seconds; I am playing it faster.`:" I am playing it faster."}`,at={id,repo:j.repo,tape,state:"assembling"};
+  show({...at,live:[]});await nap(1.4);
+  for(let i=1;i<=rows.length;i++){if(mine!==run)return;show({...at,live:rows.slice(0,i)});await nap(i===rows.length?3:1.5)}
+  if(mine===run)show({...j,id,tape})}
+ catch(e){if(mine===run)fail("The elf dropped the recording. Try again.")}}
+$("#tape").onclick=replay;
+if(location.hash==="#replay")replay();else if(location.hash)poll(location.hash.slice(1),run);
+// Every finished run is knitted into the sweater for good: a verdict, never a name.
+let memory={runs:0,latest:[],counts:{}},reyarn=()=>{};
+function stitches(){return fetch("/sweater").then(r=>r.ok?r.json():null).then(y=>{if(!y||!y.runs)return;memory=y;const n=y.counts,s=(k,w)=>`${k} ${w}${k===1?"":w==="patch"?"es":"s"}`;
+ $("#knitted").textContent=`This sweater remembers all ${y.runs} runs so far: ${s(n.assembled,"neat row")} for what assembled, ${s(n.broken,"ugly patch")}`.replace("patchs","patches")+` for what broke, and ${s(n["needs-env"],"grey tag")} for what needed a tool I don't own. The rest left a loose stitch. None of it comes off, though newer patches cover older ones.`;
+ reyarn()}).catch(()=>{})}
+stitches();
+fetch("/scoreboard").then(r=>r.ok?r.json():{runs:[]}).then(a=>{if(!a.runs.length)return;const ul=$("#board ul"),n={};for(const p of a.runs){if(!onGitHub(p.repo))continue;const k=p.status==="assembled"?"ok":p.status,li=el("li","",ul,kind(k)),i=el("span","",li,"patch"),t=el("div","",li);el("i","",i);
+  el("b",p.repo.slice(19),t);el("div",(p.status==="assembled"?"Assembled":p.status==="no-steps"?"No steps to follow":WORD[p.status]||p.status)+` in ${Math.round(p.secs)} s`,t);
+  if(p.id){const l=el("a","See the run",li);l.href="#"+p.id;l.setAttribute("aria-label","See the run of "+p.repo.slice(19));l.onclick=e=>{e.preventDefault();if(sending)return;history.replaceState(null,"","#"+p.id);poll(p.id,++run);$("#stage").scrollIntoView()}}}
+ $("#boardp").textContent=a.note;$("#board").hidden=false}).catch(()=>{});
 // The daily checks. A quiet extra: without it the page is complete.
 const ROUND={assembled:"It still assembles.",broken:"The README broke.","still-running":"One step never finished.","needs-you":"One step needs a person.","cant-judge":"One step I can't judge.","needs-env":"One step needs something I don't have.","no-steps":"No steps to follow.","no-readme":"No README.","no-clone":"I could not open it.","elf-tripped":"I tripped. I will try again."};
 fetch("/rounds").then(r=>r.ok?r.json():{repos:[]}).then(a=>{const ul=$("#rounds ul");for(const p of a.repos){const c=p.checks[0];if(!c||!onGitHub(p.repo))continue;
@@ -262,7 +303,7 @@ fetch("/rounds").then(r=>r.ok?r.json():{repos:[]}).then(a=>{const ul=$("#rounds 
  const was=p.checks[1]&&p.checks[1].status!==c.status&&c.status!=="elf-tripped"?" That is new since the check before.":"";
  el("div",(ROUND[c.status]||c.status)+(c.fix==="proven"?" I have a fix, proven on a second computer.":c.fix?" I have a suggestion.":"")+was,t);
  el("small","Checked "+new Date(c.at*1000).toLocaleString([],{dateStyle:"medium",timeStyle:"short"}),t);
- const l=el("a","See what happened",li);l.href="#"+c.id;l.onclick=()=>$("#stage").scrollIntoView();$("#rounds").hidden=false}}).catch(()=>{});
+ const l=el("a","See what happened",li);l.href="#"+c.id;l.onclick=e=>{e.preventDefault();if(sending)return;history.replaceState(null,"","#"+c.id);poll(c.id,++run);$("#stage").scrollIntoView()};$("#rounds").hidden=false}}).catch(()=>{});
 </script>
 <script id="wool">
 // Everything knitted, flat or 3D, comes from here: a grid of colours, drawn one V at a time.
@@ -382,14 +423,21 @@ mesh(rbox(16,.5,.1,.03),new T.MeshStandardMaterial({color:"#5d2a17",roughness:.8
 /* the elf */
 const elf=G(),torso=G(),head=G();elf.position.set(0,0,-1.18);world.add(elf);elf.add(torso);
 const prof=[[.9,-1],[1.08,-.6],[1.13,-.15],[1.1,.25],[.99,.62],[.82,.95],[.62,1.2],[.42,1.36]],curve=new T.CatmullRomCurve3(prof.map(a=>V(a[0],a[1],0))).getPoints(40).map(p=>new T.Vector2(p.x,p.y));
+// Where old runs are sewn on: the front first, over the deer if need be, then the yoke, then the sides.
+ const SPOT=[[37,10],[52,17],[36,18],[51,10],[44,4],[59,13],[30,13],[59,20],[29,19],[35,4],[54,4],[44,20],[22,11],[67,11],[20,18],[69,18],[12,14],[78,14]],LOUD=[[C.pink,C.turq],[C.mustard,C.violet],[C.turq,C.red],["#b6ff3b",C.pink]];
+ function darn(g){const o=memory.runs-memory.latest.length;memory.latest.forEach((s,k)=>{const i=o+k,[x,y]=SPOT[i%SPOT.length],[a,b]=LOUD[i%4];
+  if(s==="broken")for(let j=0;j<6;j++)for(let q=0;q<9;q++){const X=x+q+(i%2?j>>1:-(j>>1)),edge=!j||j===5||!q||q===8;g.p(X,y+j,edge?(q+j)%2?C.ink:C.cream:(q>>1)+(j>>1)&1?a:b)}
+  else if(s==="assembled")for(let q=0;q<7;q++)g.p(x+q,y+2,q%2?C.cream:C.green).p(x+q,y+3,C.green);
+  else if(s==="needs-env"){g.r(x+1,y+1,4,4,C.grey);g.p(x+2,y+2,C.cream)}
+  else g.p(x+3,y+2,C.mustard)})}
 const BW=96,BH=38;function sweaterChart(rows){const g=grid(BW,BH,C.red);// row 0 is the collar
  for(let x=0;x<BW;x++)for(const[y,a,b]of[[2,C.cream,C.green],[3,C.green,C.cream],[8,C.mustard,C.mustard],[9,C.cream,C.red],[24,C.mustard,C.mustard]])g.p(x,y,x%2?a:b);
  for(let i=0;i<16;i++)g.m(i*6,4,"..X.. .XXX. XXXXX ..X..",i%2?C.turq:C.green);
- for(const c of[BW/2,0,BW]){g.r(c-9,10,18,14,C.green);g.m(c-5,11,DEER,C.cream)}for(const c of[18,31,64,77]){g.m(c-3,13,TREE,C.mustard)}
+ for(const c of[BW/2,0,BW]){g.r(c-9,10,18,14,C.green);g.m(c-5,11,DEER,C.cream)}for(const c of[18,31,64,77]){g.m(c-3,13,TREE,C.mustard)}darn(g);
  const n=rows.slice(-6);for(let i=0;i<6;i++){const c=n[i]&&ROWC[n[i]];for(let x=0;x<BW;x++){g.p(x,25+i*2,c||(x+i)%4?c||C.red:shade(C.red,-.35));g.p(x,26+i*2,c?(x%3?c:C.cream):C.red);if(n[i]==="broken"&&(x*7+i)%5<2)g.p(x,26+i*2,shade(C.red,-.6))}}return g}
 const bodyG=new T.LatheGeometry(curve,72,-PI);{const u=bodyG.attributes.uv,n=curve.length;let L=[0];for(let i=1;i<n;i++)L[i]=L[i-1]+curve[i].distanceTo(curve[i-1]);for(let i=0;i<u.count;i++)u.setY(i,L[i%n]/L[n-1])}
 const bodyM=wool(sweaterChart([]),{cw:22,ch:18,glow:"#ff9a9a",bump:3});const body=mesh(bodyG,bodyM,torso);body.scale.z=.9;let knitKey="";
-function reknitBody(rows){const k=rows.slice(-6).join();if(k===knitKey)return;knitKey=k;const d=bodyM.userData,x=d.c.getContext("2d");knit(x,sweaterChart(rows),d.w,d.h,{wrap:1});bodyM.map.needsUpdate=true}
+function reknitBody(rows){const k=memory.runs+":"+rows.slice(-6).join();if(k===knitKey)return;knitKey=k;const d=bodyM.userData,x=d.c.getContext("2d");knit(x,sweaterChart(rows),d.w,d.h,{wrap:1});bodyM.map.needsUpdate=true}
 const at=(y,q,o=0)=>{let r=1;for(let i=1;i<curve.length;i++)if(curve[i].y>=y){r=curve[i].x;break}return V(sin(q)*(r+o),y,cos(q)*(r*.9+o))};
 lights(Array.from({length:19},(_,i)=>{const q=(i/18-.5)*4.4;return at(.3+.13*cos(q*3.1),q,.045)}),torso,.012,1.05);
 tinsel(Array.from({length:30},(_,i)=>{const q=i/29*2*PI;return at(1.06+.03*sin(q*5),q,.03)}),620,["#ffcf4d","#fff3b0","#ff9ed0"],torso,.19);
@@ -531,7 +579,7 @@ const move=e=>{if(e.pointerType==="touch")return;const r=canvas.getBoundingClien
 let hov=0;canvas.addEventListener("pointermove",e=>{if(running&&e.timeStamp-hov>90){hov=e.timeStamp;canvas.style.cursor=aim(e)?"pointer":""}});
 canvas.addEventListener("click",e=>{const h=aim(e);if(h==="elf")poke();else if(h){h.jig=1;if(!running)draw()}});
 canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();flat("context lost")});
-const api={live:false,set,wake,size,poke(){sqV-=3.2;hopV=max(hopV,1.7);blink=0;if(!running)draw()},replay(){fresh();if(!running)settle()},stop(){running=false;api.live=false;cancelAnimationFrame(raf);removeEventListener("pointermove",move);gl.dispose()},stats:()=>({running,q,slow,calls:gl.info.render.calls,tris:gl.info.render.triangles,key:m.key,done,pos,frames:gl.info.render.frame})};
+const api={live:false,reknit(){reknitBody(rows.slice(0,done));if(!running&&api.live)draw()},set,wake,size,poke(){sqV-=3.2;hopV=max(hopV,1.7);blink=0;if(!running)draw()},replay(){fresh();if(!running)settle()},stop(){running=false;api.live=false;cancelAnimationFrame(raf);removeEventListener("pointermove",move);gl.dispose()},stats:()=>({running,q,slow,calls:gl.info.render.calls,tris:gl.info.render.triangles,key:m.key,done,pos,frames:gl.info.render.frame})};
 size();for(let i=0;i<40;i++)step(1/40);
 api.ready=(gl.compileAsync?gl.compileAsync(world,cam):Promise.resolve()).then(()=>{draw();api.live=true});return api}
 </script>
@@ -543,6 +591,7 @@ let mood={key:"idle",rows:[],id:""},scene=null,still=false,poked=0,seen=true;
 const calm=()=>still||mq.matches||document.hidden||!seen;
 function speak(t){const b=$("#bubble");if(b.textContent===t)return;b.textContent=t;b.style.animation="none";b.offsetWidth;b.style.animation=""}
 tell=m=>{const n=m.key!==mood.key||m.id!==mood.id;mood={...m,talk:mood.talk};if(n){speak(LINES[m.key]||LINES.idle);document.title=(m.key==="idle"?"":view?view.head.textContent.replace(/[….]$/,"")+" · ":"")+"Some Assembly Required"}portrait();scene&&scene.set(mood)};
+reyarn=()=>{const n=memory.counts.broken;LINES.idle=innerWidth>900?`${memory.runs} runs in this sweater, ${n} of them ugly. Give me a box to open.`:`${memory.runs} runs in here. ${n} ugly.`;if(mood.key==="idle")speak(LINES.idle);portrait();scene&&scene.reknit()};if(memory.runs)reyarn();
 hush=on=>{mood.talk=on;scene&&scene.set(mood)};
 opened=()=>{$("#stage").classList.add("job");const r=$("#out").getBoundingClientRect(),h=innerHeight;if(r.top>h*.62||r.top<h*.08)scrollBy({top:r.top-h*(innerWidth>900?.5:.46),behavior:mq.matches?"auto":"smooth"})};
 let walk=0;
@@ -554,6 +603,7 @@ function elf(m,lit){const g=grid(52,58),b=m.key,up=b==="assembled"||b==="fixed",
  g.e(26,51,17,20,C.red);g.r(9,51,35,7,C.red);                                         // sweater
  for(let x=9;x<43;x++){g.p(x,37,x%2?C.cream:C.green).p(x,38,C.cream).p(x,39,x%2?C.green:C.cream)}
  g.m(21,40,DEER,C.cream);g.r(25,48,3,2,lit%2?"#ff9db0":C.pink);
+ [[12,41],[34,41],[13,46],[35,46],[29,41],[16,49]].forEach(([x,y],k)=>{const s=memory.latest[memory.latest.length-1-k];if(s==="broken")for(let j=0;j<4;j++)for(let q=0;q<5;q++)g.p(x+q,y+j,(q+j)%2?[C.pink,C.turq,C.mustard][k%3]:C.ink);else if(s==="assembled")g.r(x,y+1,5,1,C.green);else if(s==="needs-env")g.r(x+1,y+1,2,2,C.grey)});
  m.rows.slice(-3).forEach((s,i)=>g.r(12,51+i*2,29,1,ROWC[s]||C.grey));
  const arm=(s,X,Y)=>{const x=s<0?12:40;g.l(x,42,X,Y,C.red,5);g.l(x+(X-x)*.55,42+(Y-42)*.55,x+(X-x)*.7,42+(Y-42)*.7,C.mustard,5);g.e(X,Y,3.4,3.2,C.turq)};
  const h=up?24:shrug?36:52;arm(-1,up?5:shrug?4:8,h);arm(1,up?46:shrug?47:44,h);

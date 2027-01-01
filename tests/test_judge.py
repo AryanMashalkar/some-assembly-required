@@ -61,7 +61,7 @@ class Verified(unittest.TestCase):
 
 class Judging(unittest.TestCase):
     def test_waiting_for_input_is_not_broken(self):
-        for code in ('read -p "Name: " n', "cd src\nread -r x", "gh auth login",
+        for code in ('read -p "Name: " n', "cd src\nread -r x", "gh auth login", "fly auth signup    # or: fly auth login",
                      "python3 -c 'input()'"):
             r = assemble(fence(code))
             self.assertEqual((r["first"]["status"], r["fix"]), ("cant-judge", None), code)
@@ -113,6 +113,14 @@ class HostileRepairs(unittest.TestCase):
                          ("python app.py", "pip install flask\npython3 app.py"),
                          ("npm start", "npm install\nnpm start")]:
             self.assertTrue(is_repair(old, new, doc), new)
+
+
+class Hosts(unittest.TestCase):
+    def test_another_download_host_is_not_a_spelling_fix(self):
+        old = "curl -fsSL https://get.foo.io/i.sh -o i.sh"
+        self.assertFalse(repair.is_repair(old, old.replace("foo", "fo")))
+        self.assertTrue(repair.is_repair(old.replace("i.sh -o", "ii.sh -o"), old))
+
 
 if __name__ == "__main__":
     unittest.main()

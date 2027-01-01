@@ -1,5 +1,5 @@
 """Assemble a project from its README; if it breaks, fix it and prove the fix on a second clean machine."""
-import difflib, re, shlex, subprocess
+import difflib, re, shlex, subprocess, time
 from . import elf, readme as R, repair
 
 REPO = re.compile(r"https://github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?")
@@ -123,9 +123,14 @@ def _prepare(step, cmd):
         notes.append("(I ran apt with sudo.)")
     return before + sudo, "".join(n + "\n" for n in notes)
 
+NEWER_UV = ('curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1; '
+            'export PATH="$HOME/.local/bin:$PATH"; hash -r; uv --version')
+
 def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
     """One clean machine: clone, then paste each step until one breaks."""
+    began = time.monotonic()
     runner = runner_factory()
+    save, rewind, rewound = getattr(runner, "save", None), getattr(runner, "rewind", None), False
     try:
         code, out = runner.run(f"git clone --depth 1 {shlex.quote(source)} \"$HOME/project\"\ncd \"$HOME/project\"")
         if code:
@@ -155,10 +160,13 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
             else:
                 # A suggested fix must not lose a failure inside a pipe.
                 full, note = _prepare(s, cmd)
+                saved = save() if save and s.n not in (overrides or {}) else None
+                started, prepared = time.monotonic(), []
                 rc, out = runner.run("set -o pipefail\n" + full if s.n in (overrides or {}) else full)
                 hint = R.inline_install(text, tool) if rc and not installed and _missing(tool, out) else None
                 if hint and runner.run(hint)[0] == 0:  # the README says it in a sentence, not in a block
                     installed = True
+                    prepared.append(hint)
                     note += f"(The README says {hint}, so I ran that first.)\n"
                     rc, out = runner.run(full)
                 lost = LOST.search(out) if rc and not installed else None
@@ -174,8 +182,8 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
                 # Exit 124 is our timeout. The process is gone, so later steps cannot be judged.
                 if rc and "Required uv version" in out and s.n not in (overrides or {}):
                     # A newcomer who installs uv today gets the newest one. Mine is older, so I do the same.
-                    if runner.run('curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1; '
-                                  'export PATH="$HOME/.local/bin:$PATH"; hash -r; uv --version')[0] == 0:
+                    if runner.run(NEWER_UV)[0] == 0:
+                        prepared.append(NEWER_UV)
                         note += "(This project wants a newer uv than mine, so I installed the newest one first.)\n"
                         rc, out = runner.run(full)
                 state = "ok" if rc == 0 else "still-running" if rc == 124 else "broken"
@@ -190,6 +198,27 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
                     why = f"This project installs no {own} command, so it comes from another package. Not tested."
                 if why:
                     state, note = "cant-judge", why + "\n"
+                r["secs"] = round(time.monotonic() - started, 1)
+                if state == "broken" and rewound:
+                    state, note = "cant-judge", "I had to rewind this computer earlier, so I won't blame this step on the README.\n"
+                # Before blaming a README: put the computer back to just before the step, and try it once more.
+                if state == "broken" and saved and r["secs"] < 60:
+                    back = rewind(saved)
+                    # The rewind undid my own preparation too. Without it the second try would be unfair.
+                    try:
+                        if back and not all(runner.run(p)[0] == 0 for p in prepared):
+                            state, note = "cant-judge", "I rewound this computer and could not prepare it again, so I won't blame the README.\n"
+                        elif back:
+                            again, said = runner.run(full)
+                            r["rewound"] = {"secs": back, "worked": again == 0}
+                            if again == 0:
+                                rc, out, state, rewound = again, said, "ok", True
+                                note += "(It failed once. I rewound the computer to just before this step, and then it worked.)\n"
+                            else:
+                                note += f"(I rewound the computer to just before this step in {back} s and tried again. It failed again.)\n"
+                    except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:  # what we already saw still stands
+                        print("lost the computer on the second try:", repr(e)[:200])
+                        note += "(I rewound the computer to try again, but lost contact with it. This is from the first try.)\n"
                 installed = installed or (s.installs and state == "ok")
                 r.update(state=state, output=note + out[-1500:], exit=rc)
                 if state != "ok":
@@ -200,7 +229,8 @@ def attempt(source, runner_factory, overrides=None, on_step=lambda r: None):
                 break
         if not steps:
             status = "no-steps"
-        return {"status": status, "results": results, "readme": text, "readme_path": path}
+        return {"status": status, "results": results, "readme": text, "readme_path": path,
+                "machine": getattr(runner, "facts", {}), "secs": round(time.monotonic() - began, 1)}
     finally:
         runner.close()
 
@@ -233,7 +263,7 @@ def assemble(source, runner_factory, suggest=elf.suggest, on_step=lambda r: None
         state = {r["n"]: r["state"] for r in last["results"]}.get(bad["n"])
         if state == "ok":
             report["fix"] = {"step": bad["n"], "code": new, "verified": repair.is_repair(bad["code"], new, first["readme"]),
-                             "then": last["status"], "diff": patch(first["readme"], bad["n"], bad["code"], new)}
+                             "then": last["status"], "secs": last.get("secs"), "machine": last.get("machine"), "diff": patch(first["readme"], bad["n"], bad["code"], new)}
             break
         if not last["results"]:
             break

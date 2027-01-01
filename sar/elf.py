@@ -1,8 +1,11 @@
 """The elf's brain (optional): Gemini through a Sprites connector, so no key is on this machine."""
+import http.client
 import json, os, queue, re, threading, time, urllib.request
 
 HEAD_START = 8  # seconds the better model gets before a quicker answer is taken
-CAP = 60        # seconds to wait for any answer at all
+CAP = 90        # seconds to keep trying for an answer before saying so
+WHOLE = 60      # seconds one answer may take, start to end
+QUIET = 20      # seconds an answer may stay silent before we ask again
 RETRY_AFTER = 4 # one quick failure is often just a busy moment
 
 class NoAnswer(OSError):
@@ -17,10 +20,25 @@ def ask(prompt):
     return _race([lambda m=m: _generate(base, m, body) for m in models])
 
 def _generate(base, model, body):
-    req = urllib.request.Request(f"{base}/v1beta/models/{model}:generateContent", body,
+    """Streamed, so a long answer never looks like a dead connection to the gateway."""
+    req = urllib.request.Request(f"{base}/v1beta/models/{model}:streamGenerateContent?alt=sse", body,
                                  {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=CAP) as r:
-        return json.load(r)["candidates"][0]["content"]["parts"][0]["text"]
+    text, finished, stop = "", "", time.monotonic() + WHOLE
+    try:
+        with urllib.request.urlopen(req, timeout=QUIET) as r:
+            for line in r:
+                if time.monotonic() > stop:
+                    raise TimeoutError(f"still talking after {WHOLE}s")
+                if not line.startswith(b"data:"):
+                    continue
+                for c in json.loads(line[5:]).get("candidates", [])[:1]:
+                    text += "".join(p.get("text", "") for p in c.get("content", {}).get("parts", []) if not p.get("thought"))
+                    finished = c.get("finishReason") or finished
+    except http.client.HTTPException as e:  # cut off mid-answer; not an OSError, so callers would miss it
+        raise OSError(f"the answer was cut off ({e!r})") from None
+    if finished != "STOP":  # half an answer is not an answer
+        raise OSError(f"the answer stopped early ({finished or 'connection closed'})")
+    return text
 
 def _race(calls):
     """Ask everyone at once. The first call is preferred for HEAD_START seconds, then any answer will do."""
@@ -80,7 +98,7 @@ def suggest(readme, step, output):
             break
         except (OSError, KeyError, IndexError, ValueError, RuntimeError) as e:
             print("gemini did not answer:", repr(e))
-            if time.monotonic() - start > CAP / 3:
+            if time.monotonic() - start > CAP - QUIET:
                 raise NoAnswer("no answer from Gemini") from None
             time.sleep(RETRY_AFTER)
     if not reply:

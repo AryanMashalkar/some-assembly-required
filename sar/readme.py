@@ -37,7 +37,7 @@ OR = re.compile(r"(or|alternatively)\b", re.I)
 # Steps that wait for a person. There is nobody at our keyboard.
 INTERACTIVE = re.compile(
     r"(?:^|;|&&|\bthen|\bdo)[ \t]*(?:read|select)(?![\w.=/-])(?![^\n]*<)|"
-    r"(?:^|;|&&)[ \t]*(?:sudo )?(?:(?:gh|fly|flyctl) auth login|(?:docker|npm|sprite|fly|flyctl) login|aws configure|"
+    r"(?:^|;|&&)[ \t]*(?:sudo )?(?:(?:gh|fly|flyctl) auth (?:login|signup)|(?:docker|npm|sprite|fly|flyctl) login|aws configure|"
     r"(?:vi|vim|nano|emacs) |npm init[ \t]*$)", re.M)
 DOCKER = re.compile(r"(?:^|[;&|(])[ \t]*(?:sudo )?(?:docker|docker-compose|podman)(?![\w.=/])", re.M)
 # Blanks a human must fill in. We report these instead of guessing. HTML tags are not blanks.
