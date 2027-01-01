@@ -200,6 +200,15 @@ class Memory(unittest.TestCase):
         self.assertEqual(server.read(server.REPLAY, None)["id"], "j1")
 
 class Limit(unittest.TestCase):
+    def test_our_own_recorded_runs_use_up_nobodys_turn(self):
+        d = Path(tempfile.mkdtemp())
+        with mock.patch.object(server, "DATA", d), mock.patch.object(server, "seen", []) as seen, \
+                mock.patch.object(server, "scoreboard", return_value={"runs": [{"id": "ours"}]}):
+            for jid in ("ours", "theirs"):
+                server.save(job(at=time.time() - 60, jid=jid))
+            server.recover()
+            self.assertEqual(len(seen), 1)
+
     def test_says_whose_limit_and_when(self):
         now = time.time()
         for seen, says in (([(now - 600, "me")] * 4, "your 4 jobs"), ([(now - 600, str(i)) for i in range(server.HOURLY_CAP)], "Everyone together"),

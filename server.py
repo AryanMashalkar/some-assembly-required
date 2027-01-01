@@ -245,13 +245,17 @@ def submit(url, ip):
     pool.submit(work, job)
     return job["id"]
 
+def scoreboard():
+    return read(HERE / "scoreboard.json", {"runs": []})
+
 def recover():
     """After a restart: count today's jobs against the cap again, and resume unfinished ones."""
     now = time.time()
+    ours = {r.get("id") for r in scoreboard()["runs"]}  # we ran these ourselves, so they use up nobody's turn
     for p in sorted(DATA.glob("*.json"), key=lambda p: p.stat().st_mtime):
         try:
             job = json.loads(p.read_text())
-            if now - job["at"] < 86400 and not job.get("rounds"):
+            if now - job["at"] < 86400 and not job.get("rounds") and job["id"] not in ours:
                 seen.append((job["at"], ""))
             if job["state"] not in ("queued", "assembling"):
                 continue
@@ -305,7 +309,7 @@ class H(BaseHTTPRequestHandler):
             job = read(REPLAY, None)
             return self.reply(200, job) if job else self.reply(404, {"error": "nothing recorded yet"})
         if path == "/scoreboard":
-            return self.reply(200, read(HERE / "scoreboard.json", {"runs": []}))
+            return self.reply(200, scoreboard())
         if path == "/rounds":
             done = rounds()
             return self.reply(200, {"repos": [{"repo": r, "checks": done.get(r, [])} for r in WATCH]})
