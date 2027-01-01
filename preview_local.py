@@ -181,7 +181,7 @@ class H(BaseHTTPRequestHandler):
                 if not m or set(m.group(2)) <= {"."}:
                     raise ValueError("Give me a link like https://github.com/owner/project")
                 if m.group(2) == "cocoa":
-                    raise PermissionError("The elf is on a cocoa break. Try again later.")
+                    raise PermissionError("Cocoa break. That was your 4 jobs for this hour, and I can take another in about 12 minutes.")
                 job = {"id": secrets.token_hex(8), "repo": f"https://github.com/{m.group(1)}/{m.group(2)}",
                        "state": "queued", "live": [], "at": time.time()}
                 jobs[job["id"]] = (job, plan(m.group(2)))

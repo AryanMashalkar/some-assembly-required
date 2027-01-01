@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Check the elf's pockets · Some Assembly Required</title>
+<meta name="description" content="Live proof: no API keys on the elf's computer, and a runner that is refused when it asks for anything of ours.">
+<meta name="theme-color" content="#0a5c58">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c4122f' d='M4 13h24v16H4z'/%3E%3Cpath fill='%23ffb81c' d='M13 13h6v16h-6zM2 8h28v6H2z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a5c58;color:#14251f;font:17px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif;padding:20px 14px 60px}
+main{max-width:760px;margin:auto;display:grid;gap:22px}section,header{background:#fff4dc;border:10px solid #a80f2b;outline:3px dashed #ffe9b8;outline-offset:-7px;padding:clamp(18px,4vw,32px);min-width:0}
+h1{font-size:clamp(27px,6vw,42px);line-height:1.1;margin:0;text-wrap:balance}h2{font-size:22px;line-height:1.2;margin:0 0 8px}p{margin:10px 0 0;max-width:62ch}
+a{color:#0a4f6b;font-weight:700;text-underline-offset:.2em}dl{margin:14px 0 0;display:grid;gap:0}dl div{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:10px 0;border-top:2px dashed #c9b88f}
+dt{min-width:0}dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere;max-width:22ch}.good{color:#17693c}.bad{color:#b80f2b}
+button{font-family:inherit;font-weight:700;font-size:17px;line-height:1.2;min-height:48px;padding:12px 20px;margin-top:16px;color:#fff;background:#c4122f;border:0;border-radius:12px;cursor:pointer;box-shadow:0 4px 0 #6d0719}
+button:disabled{filter:saturate(.35);cursor:progress}:focus-visible{outline:4px solid #ffb81c;outline-offset:3px;box-shadow:0 0 0 3px #14251f}small{display:block;margin-top:12px;font-size:15px;color:#4a4437}
+@media(max-width:480px){dl div{grid-template-columns:1fr}dd{text-align:left}}
+</style></head><body><main>
+<header><h1>Check the elf's pockets</h1><p>Two claims. The first is checked as you open this page, the second when you press the button. No sign-in.</p><p><a href="/">Back to the elf</a></p></header>
+<section aria-labelledby="a"><h2 id="a">1. There is no API key on this computer</h2><p>The elf asks Gemini for fixes through a Sprites connector. Fly.io holds the key and adds it on the way out.</p><dl id="keys" aria-live="polite"><div><dt>Looking...</dt></div></dl>
+<small>This is the server searching its own environment, so you are taking its word for it. The code is <a href="https://github.com/AryanMashalkar/some-assembly-required/blob/main/server.py">server.py</a>, function <code>proof</code>. Raw answer: <a href="/proof.json">proof.json</a>.</small></section>
+<section aria-labelledby="b"><h2 id="b">2. The computer that runs strangers' code gets nothing</h2><p>Every README runs on its own new Sprite. Press the button and I make a real one, let it try the door handles, mess it up, rewind it, and delete it.</p>
+<button id="go">Make one and test it now</button><dl id="test" aria-live="polite"></dl>
+<small>About that private network: I knock from my own computer too. If both are refused, the door is shut to everyone. That is good, but it is not a test of who holds the key. The Gemini line is: I can use it, the runner gets a 403.</small><small id="when"></small></section>
+</main><script>
+// Everything from the server goes in through textContent.
+const $=s=>document.querySelector(s);
+function row(dl,name,value,good){const d=document.createElement("div"),t=document.createElement("dt"),v=document.createElement("dd");t.textContent=name;v.textContent=value;if(good!==undefined)v.className=good?"good":"bad";d.append(t,v);dl.append(d)}
+const secs=s=>s===null||s===undefined?"did not work this time":s+" s";
+function show(r){const dl=$("#test");dl.textContent="";if(!r)return;
+ row(dl,"New Sprite created",secs(r.created_secs));row(dl,"Checked and ready for a stranger's code",secs(r.ready_secs));
+ row(dl,"Permissions to control other Sprites",r.service_grants===0?"none":"some",r.service_grants===0);
+ row(dl,"Asked for my Gemini connector",r.connectors_refused?"refused (403)":"not tested",r.connectors_refused?true:undefined);
+ const tried=r.home_over_private_network||[],own=r.home_from_itself||[];
+ if(tried.length)row(dl,`Knocked on my ${tried.length} addresses on Fly's private network`,[...new Set(tried)].join(", "),tried.every(x=>!x.startsWith("answered")));
+ if(own.length)row(dl,"Same addresses, knocked on from my own computer",[...new Set(own)].join(", "));
+ row(dl,"Checkpoint saved",secs(r.checkpoint_secs));row(dl,"Made a mess, then restored",secs(r.restore_secs));
+ row(dl,"Mess gone, file back",r.restore_undid_the_mess?"yes":"no",!!r.restore_undid_the_mess);
+ $("#when").textContent=`${r.fresh?"Done just now":"Last tested"}: ${new Date(r.at*1000).toLocaleString([],{dateStyle:"medium",timeStyle:"medium"})}, on ${r.runner}${r.deleted?", now deleted":""}. I make at most one of these every 10 minutes, so you may see the last one.`}
+fetch("/proof.json").then(r=>r.json()).then(p=>{const dl=$("#keys"),n=p.api_keys_in_environment,c=p.active_connectors;dl.textContent="";
+ row(dl,`Settings that look like a key or token (out of ${p.settings_checked})`,String(n),n===0);row(dl,"Connectors this computer may use",c?c.join(", ")||"none":"could not check");
+ row(dl,"Gemini",p.gemini.startsWith("through")?"through the connector":"not through a connector",p.gemini.startsWith("through"));row(dl,"Checked",new Date(p.checked_at).toLocaleString([],{dateStyle:"medium",timeStyle:"medium"}));show(p.last_runner_test)})
+ .catch(()=>{$("#keys").textContent="The elf did not answer. Reload to try again."});
+$("#go").onclick=async()=>{const b=$("#go");b.disabled=true;b.textContent="Making a computer...";
+ try{const r=await fetch("/proof/live",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}),j=await r.json();if(!r.ok)throw Error(j.error);show(j)}
+ catch(e){$("#when").textContent=e.message||"That did not work. Try again in a minute."}
+ finally{b.disabled=false;b.textContent="Test it again"}};
+</script></body></html>

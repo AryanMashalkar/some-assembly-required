@@ -149,6 +149,8 @@ class SpriteRunner:
 
     def __init__(self):
         self.name = PREFIX + secrets.token_hex(5)
+        self.facts = {}  # what was measured on this machine, for the page
+        start = time.monotonic()
         with self.lock:
             self.active.add(self.name)
         try:
@@ -158,8 +160,11 @@ class SpriteRunner:
             made = create(self.name)
             if made["name"] != self.name or made["labels"] != [LABEL]:
                 raise RuntimeError(f"asked for {self.name}, got {made['name']} with labels {made['labels']}")
+            self.facts["created_secs"] = round(time.monotonic() - start, 2)
             self._check_no_grants()
+            self.facts["service_grants"] = 0
             self._check_isolated()
+            self.facts["ready_secs"] = round(time.monotonic() - start, 2)
         except BaseException:
             self.close()
             raise
@@ -191,6 +196,40 @@ class SpriteRunner:
         if rc or len(replies) != len(urls) or not all(DENIED.fullmatch(r) for r in replies):
             codes = [r[-3:] for r in replies]  # not the bodies: they may hold connector data
             raise RuntimeError(f"runner is not isolated from connectors (got {codes}); check access policies")
+        self.facts["connectors_refused"] = len(urls)  # every one answered 403, or we would not be here
+
+    def save(self):
+        """Checkpoint this machine. Returns the checkpoint's id, or None: a run can do without."""
+        try:
+            r = self._exec("sprite-env", "checkpoint", "create", timeout=20)
+        except (OSError, ValueError) as e:
+            print("no checkpoint", repr(e)[:200])
+            return None
+        found = re.findall(r'"local_id":\s*"(\w+)"', r["stdout"])
+        return found[-1] if found and not r["exit_status"] else None
+
+    def rewind(self, checkpoint, wait=12):
+        """Restore a checkpoint. Returns the seconds it took, or None if the machine did not come back as it was.
+
+        A file made just before must be gone afterwards: that is how we know it went back in time.
+        """
+        start = time.monotonic()
+        try:
+            self._exec("touch", "/tmp/.sar_after", timeout=10)
+            # The restore takes this very connection down, so its own exit code means nothing.
+            self._exec("sprite-env", "checkpoint", "restore", checkpoint, timeout=10)
+        except (OSError, ValueError):
+            pass
+        while time.monotonic() - start < wait:
+            try:
+                r = sprite_env("sprite", "exec", self.name, "--timeout-ms", "1500", "--", "test", "!", "-e",
+                               "/tmp/.sar_after", timeout=1.5)
+                if r.get("exit_status") == 0:
+                    return round(time.monotonic() - start, 1)
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.2)
+        return None
 
     def run(self, code, timeout=120, keep=4000):
         keep_awake()
@@ -204,7 +243,7 @@ class SpriteRunner:
                  "sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq")
 
     def close(self):
-        destroy(self.name)  # if this fails, the next sweep retries
+        self.facts["deleted"] = destroy(self.name)  # if this fails, the next sweep retries
         with self.lock:
             self.active.discard(self.name)
 
@@ -226,6 +265,41 @@ def sweep():
     with SpriteRunner.lock:
         stale = [n for n in names if n not in SpriteRunner.active]
     return [n for n in stale if destroy(n)]
+
+def home_addresses():
+    """Where this Sprite's own web server lives on Fly's private network."""
+    name = os.environ.get("SPRITE_NAME", "")
+    return [f"http://{service}--{name}--default.sprite.internal/" for service in ("sar", "http")] if name else []
+
+CURL = {"6": "no such address", "7": "refused", "28": "no answer", "52": "refused", "56": "refused"}
+
+def reach(urls, run):
+    """Try each address once. Says what happened in words; only an HTTP status counts as reached."""
+    said = []
+    for u in urls:
+        out = run(f"curl -s -m 6 -o /dev/null -w '%{{http_code}} %{{exitcode}}' {shlex.quote(u)} || :").split()
+        code, why = (out + ["000", "?"])[:2] if len(out) < 2 else out[-2:]
+        said.append("answered " + code if code != "000" else CURL.get(why, "failed, curl " + why))
+    return said
+
+def demonstrate():
+    """One real runner, made for showing: what it may reach, and whether a checkpoint brings it back. Then it is deleted."""
+    runner = SpriteRunner()
+    try:
+        facts = runner.facts
+        facts["runner"] = runner.name
+        facts["home_over_private_network"] = reach(home_addresses(), lambda c: runner.run(c, timeout=15)[1])
+        runner.run("echo clean > ~/box")
+        start = time.monotonic()
+        saved = runner.save()
+        facts["checkpoint_secs"] = round(time.monotonic() - start, 2) if saved else None
+        runner.run("rm ~/box; echo oops > ~/mess")
+        facts["restore_secs"] = runner.rewind(saved) if saved else None
+        facts["restore_undid_the_mess"] = bool(facts["restore_secs"]) and \
+            runner.run('[ "$(cat ~/box)" = clean ] && [ ! -e ~/mess ]')[0] == 0
+        return facts
+    finally:
+        runner.close()
 
 def default_runner():
     return SpriteRunner()

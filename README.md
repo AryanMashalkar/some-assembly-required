@@ -1,29 +1,52 @@
-# Some Assembly Required 🎄🧶
+# Some Assembly Required 🧝
 
 [![README assembled by the elf](https://sar-home-capd7.sprites.app/badge/AryanMashalkar/some-assembly-required.svg)](https://sar-home-capd7.sprites.app/)
 
-A tacky-sweater elf that pastes your README into a brand-new computer, step by step, and tells you where it
-falls apart. If a step breaks, Gemini suggests a change, and the elf proves it on a second clean computer.
+Your README worked on your laptop in March. This elf tries it on a computer that has never met you.
 
-**Judging? Start with [JUDGE.md](JUDGE.md).** It takes a minute.
+Hand it a GitHub link. It gets a brand-new Fly Sprite, pastes your README step by step, and stops where it falls apart.
+Then Gemini suggests a fix, and the elf proves that fix on a *second* brand-new Sprite before showing you. In a sweater.
 
-Built for Fly.io Hack-mas: a personal agent on a [Sprite](https://docs.fly.io/sprites) using Sprites connectors.
-Python standard library only.
+**Try it, no sign-in:** <https://sar-home-capd7.sprites.app>
 
-**Try it:** <https://sar-home-capd7.sprites.app> (up to 20 jobs a day in total). For a README with a deliberate mistake, paste
-<https://github.com/AryanMashalkar/wobbly-toy>.
+- **[Watch a real run](https://sar-home-capd7.sprites.app/#replay):** broken, fixed, proven. It is a recording, so it is instant and never runs out.
+- **Run it yourself:** paste <https://github.com/AryanMashalkar/wobbly-toy>, our own project with a deliberate mistake.
+- **[Check its pockets](https://sar-home-capd7.sprites.app/proof):** no API keys inside, and a live test of what a runner is refused.
+- **Judging?** [JUDGE.md](JUDGE.md) takes a minute.
 
-> **Status:** runs live on Fly.io Sprites, with Gemini through a Sprites connector. The code also holds two unfinished
-> extras that are switched off and that the page does not offer; see [DEPLOY.md](DEPLOY.md).
+**It has already been useful once.** While testing on well-known projects we found that Nextcloud Calendar's README told
+developers to run two commands that no longer exist. Our fix, [nextcloud/calendar#9554](https://github.com/nextcloud/calendar/pull/9554),
+was merged on Dec 30, 2026. One test command was executed on a single test file; the composer one was verified by reading.
+It was found and drafted with Claude Code while testing, not by the web page.
 
-## How it works
+Built for Fly.io Hack-mas 2026. Python standard library only, no build step.
 
-1. The **home Sprite** serves the page and keeps job files in `data/`.
-2. For each job it creates a throwaway **runner Sprite** named `sar-run-…`, clones your public repo, and runs up to
-   15 shell blocks from the README, one by one. Then it deletes the runner.
-3. Gemini (optional) suggests a fix for the first broken step. A second new runner tries it.
-4. Every morning a schedule wakes the home Sprite, and the elf checks its owner's own projects again (`SAR_WATCH`).
-   The page shows the result under "My morning rounds", and says so when a README has just broken.
+## What happens to your README
+
+```
+ your link ──> home Sprite ──> runner Sprite #1          clone, then run each step
+               (the elf)         checkpoint before every step
+                  │              broke? rewind to just before it, try once more
+                  │              still broken? now it is the README's problem
+                  │
+                  ├──> Gemini, through a Sprites connector    suggests the smallest fix
+                  │
+                  └──> runner Sprite #2          never touched before: the fix has to work here
+```
+
+1. **A new computer per attempt.** A runner is a Sprite that exists for one README and is then deleted. In our last test
+   it was ready for a stranger's code in about 2 seconds, checks included.
+2. **Rewind before blaming.** Networks hiccup. Before the elf calls a step broken, it restores the checkpoint taken just
+   before that step and tries again. Normally only a step that fails twice counts; if the
+   second try could not happen, the run says nothing about a rewind.
+3. **Not every failure is the README's fault.** No Docker here, no Go, no key for your service? That is "needs
+   environment", not "broken".
+4. **A fix has to earn it.** Gemini's answer is streamed, checked for cheating (`|| true` is not a repair), and run on the
+   second Sprite. Anything less is labelled "suggestion, unproven".
+5. **It lives there.** The home Sprite sleeps when nobody needs it. A schedule wakes it each morning to re-check its
+   owner's projects.
+6. **The sweater remembers.** Every finished run is knitted in for good: a neat row if it assembled, an ugly patch if it
+   broke, a grey tag if it needed a tool we don't have. Never whose it was.
 
 ## Badge
 
@@ -49,7 +72,7 @@ README code is **untrusted** and really runs. The protections:
 - Runners get no secrets, environment variables or files from the home Sprite, and are deleted after each attempt.
 - Connectors are deny-by-default and granted to `sar-home` only. This is the real boundary.
 - Before running anything, each runner tries your connectors. If one answers, the job is refused. This is a
-  backstop: it only tries the paths listed above.
+  backstop: it only tries the connectors the home Sprite knows about.
 - Runners hold no service grants, so they cannot create or control Sprites. Each one is checked before it is used.
   They get no network policy: a Sprite cannot set one on the Sprites it creates.
 
@@ -68,10 +91,13 @@ What can still go wrong:
 
 A job uses up to 3 runners (1 test, 2 fix attempts), two jobs run at a time, and each step is cut off after 120
 seconds. The worst case is about 30 minutes per runner. `SAR_DAILY_CAP` is the main brake (code default 60; the
-example uses 20). Check the Sprites dashboard after the first day.
+example uses 20). Two things are outside it: the morning checks, and the live test on the proof page (one Sprite for a few
+seconds, at most one every 10 minutes and 40 a day). Check the Sprites dashboard after the first day.
 
 ## Limits
 
+- A step that fails is tried once more after a rewind, unless it ran for a minute or longer.
+- The code also holds two unfinished extras that are switched off and that the page does not offer.
 - Public GitHub repositories only. Shell blocks only, first 40,000 characters of the README, first 15 steps.
 - A step with a blank such as `<your key>` stops the run rather than guessing.
 - A step still running after 120 seconds (a dev server, or also a very slow install) stops the run with its own

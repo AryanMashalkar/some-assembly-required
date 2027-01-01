@@ -28,8 +28,6 @@ A Sprite can only give the Sprites it creates labels it carries itself, so `sar-
 | Connector | Needed for | Allowed endpoints |
 |---|---|---|
 | Google Gemini (optional) | fix suggestions | `/v1beta/models`, `/v1beta/models/*` |
-| GitHub (optional) | pull requests | `/repos/OWNER/REPO`, `/repos/OWNER/REPO/*` |
-| Deepgram (optional) | the elf's voice | `/v1/speak`, `/v1/models` |
 
 For **every** connector, set the access policy to **name prefix `sar-home`**. Never use "allow all sprites", and
 never a prefix such as `sar` or `sar-` that also matches the runners.
@@ -63,10 +61,6 @@ Create `sar.env`:
 
 ```
 GEMINI_BASE=            # gateway URL for Gemini, or leave empty
-GITHUB_BASE=            # gateway URL for GitHub, or leave empty
-DEEPGRAM_BASE=          # gateway URL for Deepgram, or leave empty
-SAR_PR_REPOS=           # owner/repo,owner/other
-SAR_OWNER_SECRET=       # long random string: python3 -c "import secrets;print(secrets.token_urlsafe(32))"
 SAR_DAILY_CAP=20
 ```
 

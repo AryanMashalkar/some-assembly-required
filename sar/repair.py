@@ -74,6 +74,8 @@ def _word(a, b, program):
         return False
     if program and a in COMMANDS:  # a real program may only gain a version: python -> python3
         return b.startswith(a) and b[len(a):].isdigit()
+    if "://" in a + b and a.split("/")[:3] != b.split("/")[:3]:
+        return False  # a download from another host is not a spelling correction
     moved = "/" in a + b and "://" not in a + b and a.rsplit("/", 1)[-1] == name
     return moved or _close(a, b)
 

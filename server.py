@@ -15,10 +15,18 @@ HOURLY_CAP = int(os.environ.get("SAR_HOURLY_CAP") or max(2 * PER_IP_HOUR, DAILY_
 pool = ThreadPoolExecutor(2)
 lock = threading.Lock()
 slow = threading.Lock()  # one PR or voice clip at a time
+showing = threading.Lock()
 WATCH = [core.check_url("https://github.com/" + r.strip()) for r in os.environ.get("SAR_WATCH", "").split(",") if r.strip()]
 BADGES = DATA / "badges.state"      # the last verdict on each project
 ROUNDS = DATA / "rounds.state"      # the last checks of each watched project
 ROUNDS_KEY = DATA / "rounds.key"    # only someone on this machine can read it, so only the schedule can start a round
+SWEATER = DATA / "sweater.state"    # every finished run, oldest first. It does not come off.
+REPLAY = DATA / "replay.state"      # the last run of one of our own projects that broke and was mended
+LIVE = DATA / "isolation.state"     # the last time a runner was made only to show what it may not do
+LIVE_EVERY = 600                    # seconds between two of those: each is a real Sprite
+LIVE_DAILY = 40                     # and no more than this many in a day
+live_tries = []                     # when we tried, whether it worked or not
+SHOWN = ("assembled", "broken", "needs-env")
 seen = []  # (time, ip)
 
 def save(job):
@@ -32,7 +40,21 @@ def load(jid):
     p = DATA / (jid + ".json")
     return json.loads(p.read_text()) if p.exists() else None
 
+def read(path, empty):
+    try:
+        return json.loads(path.read_text()) if path.exists() else empty
+    except ValueError as e:
+        print("unreadable, set aside:", path.name, repr(e))
+        path.replace(path.with_suffix(".bad"))
+        return empty
+
+def write(path, data):
+    tmp = path.with_suffix(".part")
+    tmp.write_text(json.dumps(data))
+    tmp.replace(path)
+
 def work(job):
+    began = time.time()
     job.update(state="assembling", live=[], tries=job.get("tries", 0) + 1); save(job)
     def on_step(r):
         job["live"].append(r); save(job)
@@ -43,14 +65,90 @@ def work(job):
     except Exception as e:
         print("job failed", job["id"], repr(e))
         job["state"] = "elf-tripped"
+    job["took"] = round(time.time() - began, 1)
     save(job)
     if job["state"] == "done":
-        note_badge(job)
+        keep(note_badge, job)
+        keep(stitch, job)
+        keep(note_replay, job)
     if job.get("rounds"):
-        note_round(job)
+        keep(note_round, job)
+
+def keep(note, job):
+    """The job is already saved. Trouble in one note must not cost the others."""
+    try:
+        note(job)
+    except Exception as e:
+        print(note.__name__, "failed", job["id"], repr(e))
+
+def stitch(job):
+    """Knit this run into the sweater: a verdict, and never whose."""
+    status = job["report"]["first"]["status"]
+    if read(SWEATER, None) is None:  # lost or never made: the job files, this one included, still know
+        return cast_on()
+    with lock:
+        knitted = read(SWEATER, [])
+        knitted.append(status if status in SHOWN else "other")
+        write(SWEATER, knitted)
+
+def cast_on():
+    """The first time only: knit the real runs that are already on this disk."""
+    if SWEATER.exists():
+        return
+    done = []
+    for p in DATA.glob("*.json"):
+        try:
+            job = json.loads(p.read_text())
+            if job["state"] == "done":
+                done.append((job["at"], job["report"]["first"]["status"]))
+                note_replay(job)
+        except (ValueError, KeyError, OSError) as e:
+            print("not knitting", p.name, repr(e))
+    write(SWEATER, [s if s in SHOWN else "other" for _, s in sorted(done)])
+
+def sweater():
+    knitted = read(SWEATER, [])
+    return {"runs": len(knitted), "counts": {s: knitted.count(s) for s in (*SHOWN, "other")}, "latest": knitted[-40:]}
+
+def note_replay(job):
+    """Keep the newest run that broke and got a proven fix. Only our own projects: nobody else's is put on show."""
+    fix = job["report"].get("fix") or {}
+    if job["repo"] in WATCH and job["report"]["first"]["status"] == "broken" and fix.get("verified"):
+        with lock:
+            if job["at"] >= read(REPLAY, {"at": 0})["at"]:
+                write(REPLAY, job)
+
+def live_proof():
+    """Make one real runner and report what it was refused. Within LIVE_EVERY seconds, everyone gets the same answer."""
+    last = read(LIVE, None)
+    if not showing.acquire(blocking=False):  # nobody queues: a waiting visitor would hold a thread
+        if last:
+            return {**last, "fresh": False}
+        raise OSError("Someone else is testing right now. Try again in a few seconds.")
+    try:
+        now = time.time()
+        live_tries[:] = [t for t in live_tries if now - t < 86400]
+        recent = max([*live_tries, last["at"] if last else 0])
+        if now - recent < LIVE_EVERY or len(live_tries) >= LIVE_DAILY:
+            if last:
+                return {**last, "fresh": False}
+            raise OSError("The last test did not work, and I make at most one every 10 minutes. Try again later.")
+        live_tries.append(now)  # before trying: a failed one may have made a Sprite too
+        try:
+            facts = runners.demonstrate()
+            facts["home_from_itself"] = runners.reach(runners.home_addresses(), lambda c: subprocess.run(
+                ["bash", "-c", c], capture_output=True, text=True, timeout=15).stdout)
+        except Exception as e:
+            print("live proof failed", repr(e))
+            raise OSError("I could not make a computer to test just now. Try again in 10 minutes.") from None
+        last = {"at": time.time(), **facts}
+        write(LIVE, last)
+        return {**last, "fresh": True}
+    finally:
+        showing.release()
 
 def badges():
-    return json.loads(BADGES.read_text()) if BADGES.exists() else {}
+    return read(BADGES, {})
 
 def note_badge(job):
     with lock:
@@ -71,7 +169,7 @@ def badge(repo):
             f'<text x="31" y="15">README</text><text x="{62 + w / 2}" y="15">{text}</text></g></svg>').encode()
 
 def rounds():
-    return json.loads(ROUNDS.read_text()) if ROUNDS.exists() else {}
+    return read(ROUNDS, {})
 
 def note_round(job):
     """Remember how a scheduled check ended. The page shows the last one and what it was before."""
@@ -131,7 +229,16 @@ def submit(url, ip):
         seen[:] = [(t, i) for t, i in seen if now - t < 86400]
         hour = [i for t, i in seen if now - t < 3600]
         if len(seen) >= DAILY_CAP or len(hour) >= HOURLY_CAP or (ip and hour.count(ip) >= PER_IP_HOUR):
-            raise PermissionError("The elf is on a cocoa break. Try again later.")
+            mine = [t for t, i in seen if now - t < 3600 and ip and i == ip]
+            if len(seen) >= DAILY_CAP:
+                wait, whose = min(t for t, _ in seen) + 86400 - now, f"I have done my {DAILY_CAP} jobs for today"
+            elif ip and hour.count(ip) >= PER_IP_HOUR:
+                wait, whose = min(mine) + 3600 - now, f"That was your {PER_IP_HOUR} jobs for this hour"
+            else:
+                wait, whose = min(t for t, _ in seen if now - t < 3600) + 3600 - now, f"Everyone together has used my {HOURLY_CAP} jobs for this hour"
+            m = max(1, round(wait / 60))
+            when = f"{m} minute{'s' * (m > 1)}" if m < 90 else f"{round(m / 60)} hours"
+            raise PermissionError(f"Cocoa break. {whose}, and I can take another in about {when}.")
         seen.append((now, ip))
     job = {"id": secrets.token_hex(8), "repo": repo, "state": "queued", "live": [], "at": now}
     save(job)
@@ -189,7 +296,16 @@ class H(BaseHTTPRequestHandler):
                 return self.reply(404, {"error": "not found"})
             return self.reply(200, badge(repo), "image/svg+xml; charset=utf-8", "no-cache, max-age=0")
         if path == "/proof":
-            return self.reply(200, proof(), cache="no-store")
+            return self.reply(200, (HERE / "proof.html").read_bytes(), "text/html; charset=utf-8")
+        if path == "/proof.json":
+            return self.reply(200, {**proof(), "last_runner_test": read(LIVE, None)}, cache="no-store")
+        if path == "/sweater":
+            return self.reply(200, sweater(), cache="no-store")
+        if path == "/replay":
+            job = read(REPLAY, None)
+            return self.reply(200, job) if job else self.reply(404, {"error": "nothing recorded yet"})
+        if path == "/scoreboard":
+            return self.reply(200, read(HERE / "scoreboard.json", {"runs": []}))
         if path == "/rounds":
             done = rounds()
             return self.reply(200, {"repos": [{"repo": r, "checks": done.get(r, [])} for r in WATCH]})
@@ -216,13 +332,18 @@ class H(BaseHTTPRequestHandler):
                 if not hmac.compare_digest(str(body.get("key", "")).encode(), ROUNDS_KEY.read_text().encode()):
                     return self.reply(403, {"error": "The elf does its rounds on its own schedule."})
                 return self.reply(202, {"ids": start_rounds()})
+            if self.path == "/proof/live":
+                try:
+                    return self.reply(200, live_proof(), cache="no-store")
+                except OSError as e:
+                    return self.reply(503, {"error": str(e)})
             if self.path == "/pr":
                 return self.pr(body)
             self.reply(404, {"error": "not found"})
         except ValueError as e:
             self.reply(400, {"error": str(e)})
         except PermissionError as e:
-            self.reply(429, {"error": str(e)})
+            self.reply(429, {"error": str(e), "resting": True})
 
     def voice(self, jid):
         job = load(jid)
@@ -276,6 +397,7 @@ if __name__ == "__main__":
         runners.sweep()  # before any job starts: every sar-run- Sprite is a leftover
     except Exception as e:
         print("sweep failed", repr(e))
+    cast_on()
     recover()
     threading.Thread(target=janitor, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), H).serve_forever()
